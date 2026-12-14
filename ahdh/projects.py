@@ -1,0 +1,76 @@
+"""Shared persistent project profiles for the CLI and desktop."""
+
+from contextlib import closing
+import json
+from pathlib import Path
+import re
+import sqlite3
+
+from .core import Task
+from .repository import git
+
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,47}")
+PROFILE_FIELDS = {"name", "repo", "verify", "model", "endpoint", "planner", "max_attempts", "allow_cloud"}
+TASK_FIELDS = {"version", "project", "objective", "files", "symbols"}
+
+
+class Projects:
+    def __init__(self, journal):
+        self.database = journal.database
+        with closing(sqlite3.connect(self.database)) as db, db:
+            db.execute("CREATE TABLE IF NOT EXISTS projects "
+                       "(name TEXT PRIMARY KEY COLLATE NOCASE, settings TEXT NOT NULL)")
+
+    def get(self, name):
+        if not isinstance(name, str) or not NAME.fullmatch(name):
+            raise ValueError("Identificador de proyecto no válido.")
+        with closing(sqlite3.connect(self.database)) as db:
+            row = db.execute("SELECT settings FROM projects WHERE name = ?", (name,)).fetchone()
+        if row is None:
+            raise ValueError(f"No se encontró el proyecto {name}.")
+        return json.loads(row[0])
+
+    def list(self):
+        with closing(sqlite3.connect(self.database)) as db:
+            return [json.loads(row[0]) for row in db.execute(
+                "SELECT settings FROM projects ORDER BY name")]
+
+    def save(self, data, base, *, replace=False):
+        if not isinstance(data, dict) or data.keys() - PROFILE_FIELDS:
+            raise ValueError("El perfil contiene campos no admitidos.")
+        name = data.get("name")
+        if not isinstance(name, str) or not NAME.fullmatch(name):
+            raise ValueError("Usa de 1 a 48 caracteres, letras ASCII, números, punto, guion o guion bajo.")
+        allow_cloud = data.get("allow_cloud", False)
+        if type(allow_cloud) is not bool:
+            raise ValueError("allow_cloud debe ser un booleano.")
+        task = Task.from_data({**data, "version": 1, "objective": "Validate project settings"}, base)
+        if task.planner == "codex-plus" and not allow_cloud:
+            raise ValueError("Codex Plus requiere allow_cloud=true en el perfil.")
+        root = Path(git(task.repo, "rev-parse", "--show-toplevel").stdout.decode("utf-8").strip()).resolve()
+        if root != task.repo:
+            raise ValueError("Selecciona la raíz del repositorio Git.")
+        git(root, "rev-parse", "--verify", "HEAD^{commit}")
+        profile = {"name": name, "repo": str(root), "verify": list(task.verify), "model": task.model,
+                   "endpoint": task.endpoint, "planner": task.planner, "max_attempts": task.max_attempts,
+                   "allow_cloud": allow_cloud}
+        statement = "INSERT INTO projects (name, settings) VALUES (?, ?)"
+        if replace:
+            statement += " ON CONFLICT(name) DO UPDATE SET settings=excluded.settings"
+        try:
+            with closing(sqlite3.connect(self.database)) as db, db:
+                db.execute(statement, (name, json.dumps(profile, ensure_ascii=False)))
+        except sqlite3.IntegrityError as error:
+            raise ValueError(f"El proyecto {name} ya existe. Confirma su reemplazo explícitamente.") from error
+        return profile
+
+    def load_task(self, manifest):
+        task = json.loads(manifest.read_text(encoding="utf-8-sig"))
+        if not isinstance(task, dict):
+            raise ValueError("El manifiesto debe ser un objeto JSON.")
+        if "project" in task:
+            if task.keys() - TASK_FIELDS:
+                raise ValueError("Una tarea con perfil solo puede declarar el objetivo, los símbolos y los archivos.")
+            profile = self.get(task["project"])
+            task = {**profile, **task}
+        return Task.from_data(task, manifest.parent)

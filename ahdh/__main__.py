@@ -6,7 +6,8 @@ from pathlib import Path
 import subprocess
 import sys
 
-from .core import Journal, Task
+from .core import Journal
+from .projects import Projects
 from .metrics import format_metrics, read_metrics
 from .lifecycle import last_status, prepare, recover, request_cancel, wait_cancel
 from .scheduler import process_queue, tasks
@@ -38,6 +39,10 @@ def main():
     metrics = commands.add_parser("metrics", help="Comparar tiempos y uso de modelos de una o más tareas")
     metrics.add_argument("ids", nargs="+")
     metrics.add_argument("--json", action="store_true", help="Emitir las métricas como JSON")
+    commands.add_parser("projects", help="Listar proyectos guardados")
+    register = commands.add_parser("project-add", help="Guardar un perfil de proyecto JSON")
+    register.add_argument("profile", type=Path)
+    register.add_argument("--replace", action="store_true")
     args = parser.parse_args()
     journal = Journal(args.state_dir.resolve())
     if args.command == "gui":
@@ -65,6 +70,16 @@ def main():
         print(json.dumps(events, indent=2, ensure_ascii=False))
         return 0
     try:
+        projects = Projects(journal)
+        if args.command == "projects":
+            print(json.dumps(projects.list(), indent=2, ensure_ascii=False))
+            return 0
+        if args.command == "project-add":
+            path = args.profile.resolve()
+            profile = projects.save(json.loads(path.read_text(encoding="utf-8-sig")), path.parent,
+                                    replace=args.replace)
+            print(json.dumps(profile, indent=2, ensure_ascii=False))
+            return 0
         if args.command == "metrics":
             measures = [read_metrics(journal, run) for run in dict.fromkeys(args.ids)]
             print(json.dumps(measures, indent=2, ensure_ascii=False) if args.json else format_metrics(measures))
@@ -85,7 +100,7 @@ def main():
         if args.command == "recover":
             run_id = recover(journal, args.id)
         else:
-            run_id = prepare(Task.load(args.manifest.resolve()), journal)
+            run_id = prepare(projects.load_task(args.manifest.resolve()), journal)
         print(f"Ejecución: {run_id}", file=sys.stderr, flush=True)
         if args.command == "enqueue":
             print(json.dumps({"id": run_id, "status": "queued"}))

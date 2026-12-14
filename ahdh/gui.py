@@ -9,7 +9,7 @@ import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-from .core import Task
+from .projects import Projects
 from .lifecycle import prepare, recover, request_cancel, wait_cancel
 from .scheduler import process_queue, tasks
 from .metrics import format_metrics, read_metrics
@@ -17,6 +17,7 @@ from .review import apply_review, load_review, read_patch
 
 
 def launch(journal):
+    projects = Projects(journal)
     root = tk.Tk()
     root.title("AHDH")
     root.geometry("900x600")
@@ -60,6 +61,7 @@ def launch(journal):
     metrics_view = tab("Métricas")
     queue_frame = ttk.Frame(tabs)
     tabs.add(queue_frame, text="Cola")
+    project_tab(tabs, projects)
     queue_bar = ttk.Frame(queue_frame, padding=8)
     queue_bar.pack(fill="x")
     table = ttk.Treeview(queue_frame, columns=("status", "repo", "objective"), height=12,
@@ -143,7 +145,7 @@ def launch(journal):
 
     def submit(start_now):
         try:
-            task = Task.load(Path(manifest.get()).resolve())
+            task = projects.load_task(Path(manifest.get()).resolve())
             run = prepare(task, journal)
         except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
             status.set(str(error))
@@ -365,3 +367,53 @@ def launch(journal):
     root.mainloop()
 
 
+
+
+def project_tab(tabs, projects):
+    frame = ttk.Frame(tabs, padding=8)
+    tabs.add(frame, text="Proyectos")
+    ttk.Label(frame, text="Perfil JSON del proyecto").pack(anchor="w")
+    editor = tk.Text(frame, height=12, undo=True)
+    editor.pack(fill="both", expand=True)
+    feedback = ttk.Label(frame)
+    feedback.pack(fill="x")
+    bar = ttk.Frame(frame)
+    bar.pack(fill="x")
+    selected = tk.StringVar()
+    chooser = ttk.Combobox(bar, textvariable=selected, state="readonly")
+    chooser.pack(side="left", fill="x", expand=True)
+    template = {"name": "", "repo": "", "verify": ["py.exe", "-3.12", "-B", "verify.py"],
+                "planner": "local", "allow_cloud": False}
+
+    def show(profile):
+        editor.delete("1.0", "end")
+        editor.insert("1.0", json.dumps(profile, indent=2, ensure_ascii=False))
+
+    def load(_event):
+        show(projects.get(selected.get()))
+
+    def refresh():
+        chooser.configure(values=[profile["name"] for profile in projects.list()])
+
+    def save():
+        try:
+            profile = json.loads(editor.get("1.0", "end"))
+            name = profile.get("name") if isinstance(profile, dict) else None
+            exists = any(p["name"].casefold() == name.casefold() for p in projects.list()) if isinstance(name, str) else False
+            if exists and not messagebox.askyesno("Guardar perfil", f"¿Reemplazar el perfil de {name}?",
+                                                 parent=frame):
+                return
+            stored = projects.save(profile, Path.cwd(), replace=exists)
+        except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
+            feedback.configure(text=str(error))
+            return
+        refresh()
+        selected.set(stored["name"])
+        show(stored)
+        feedback.configure(text=f"Perfil guardado: {stored['name']}.")
+
+    chooser.bind("<<ComboboxSelected>>", load)
+    ttk.Button(bar, text="Actualizar lista", command=refresh).pack(side="left")
+    ttk.Button(bar, text="Guardar perfil", command=save).pack(side="left")
+    refresh()
+    show(template)

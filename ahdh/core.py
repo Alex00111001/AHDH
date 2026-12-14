@@ -50,9 +50,13 @@ class Task:
     @classmethod
     def load(cls, manifest):
         data = json.loads(manifest.read_text(encoding="utf-8-sig"))
-        if data.get("version") != 1:
+        return cls.from_data(data, manifest.parent)
+
+    @classmethod
+    def from_data(cls, data, base):
+        if not isinstance(data, dict) or data.get("version") != 1:
             raise ValueError("El manifiesto debe indicar version 1.")
-        repo = (manifest.parent / data["repo"]).resolve(strict=True)
+        repo = (base / data["repo"]).resolve(strict=True)
         objective = data["objective"]
         if not isinstance(objective, str) or not objective.strip() or len(objective.encode()) > 3000:
             raise ValueError("El objetivo debe tener entre 1 y 3000 bytes.")

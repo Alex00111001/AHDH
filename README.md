@@ -124,3 +124,11 @@ El tiempo de cola va desde el envío hasta que se despacha la tarea. El tiempo a
 
 El análisis estructural Python se guarda en `context-index.sqlite` por blob Git y versión del analizador. Al cambiar una revisión se reanalizan los blobs nuevos y se vuelven a resolver las rutas e imports relativos. El evento de contexto muestra cuántos blobs se leyeron y cuántos se reutilizaron.
 Las dependencias Python que no caben completas pueden entrar como fragmentos de solo lectura de definiciones importadas. El contexto registra los rangos de líneas y la huella del archivo original.
+
+## Proyectos guardados
+
+`py -3.12 -m ahdh project-add perfil.json` registra un perfil. `projects` lista los perfiles y `project-add --replace` actualiza uno explícitamente. En la GUI, usa **Proyectos** para editar y guardar el mismo JSON.
+
+Ejemplo de perfil: `{"name":"demo","repo":"C:/dev/demo","verify":["py.exe","-3.12","-B","verify.py"],"planner":"local","allow_cloud":false}`. Los perfiles aceptan también `model`, `endpoint` y `max_attempts`. Seleccionar `codex-plus` requiere `allow_cloud: true`.
+
+Para una tarea, usa `{"version":1,"project":"demo","objective":"Corrige el error","files":["shipping.py"]}`. La tarea hereda la configuración del proyecto al entrar en cola. Los cambios posteriores al perfil se aplican a nuevas tareas.
