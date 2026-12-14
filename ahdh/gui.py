@@ -10,6 +10,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from .projects import Projects
+from .semantic import semantic_search
 from .lifecycle import prepare, recover, request_cancel, wait_cancel
 from .scheduler import process_queue, tasks
 from .metrics import format_metrics, read_metrics
@@ -77,6 +78,7 @@ def launch(journal):
     queue_scroll.pack(side="right", fill="y")
     table.pack(fill="both", expand=True)
     messages = queue.Queue()
+    semantic_tab(tabs, projects, messages)
     reviewed = None
     active = None
     selected = None
@@ -298,6 +300,10 @@ def launch(journal):
                 cancel_button.configure(state="disabled" if caption == "cancel_requested" else "normal")
                 display = "MiMo está corrigiendo el parche…" if caption == "retrying" else caption
                 status.set(f"{display} · {active}")
+            elif kind == "semantic_result":
+                button, view, result = value
+                fill(view, result)
+                button.configure(state="normal")
             elif kind == "queue_status":
                 status.set(value)
                 update_queue()
@@ -417,3 +423,44 @@ def project_tab(tabs, projects):
     ttk.Button(bar, text="Guardar perfil", command=save).pack(side="left")
     refresh()
     show(template)
+
+
+def semantic_tab(tabs, projects, messages):
+    frame = ttk.Frame(tabs, padding=8)
+    tabs.add(frame, text="Búsqueda")
+    fields = ttk.Frame(frame)
+    fields.pack(fill="x")
+    fields.columnconfigure(1, weight=1)
+    profile = tk.StringVar()
+    scope = tk.StringVar()
+    query = tk.StringVar()
+    selector = ttk.Combobox(fields, textvariable=profile, state="readonly",
+                            postcommand=lambda: selector.configure(values=[p["name"] for p in projects.list()]))
+    for row, (label, widget) in enumerate((
+        ("Proyecto", selector),
+        ("Ámbito relativo", ttk.Entry(fields, textvariable=scope)),
+        ("Consulta", ttk.Entry(fields, textvariable=query)),
+    )):
+        ttk.Label(fields, text=label).grid(row=row, column=0, sticky="w", padx=(0, 8))
+        widget.grid(row=row, column=1, sticky="ew", pady=2)
+    result = tk.Text(frame, state="disabled", wrap="word")
+    result.pack(fill="both", expand=True)
+
+    def submit():
+        name, text, prefix = profile.get(), query.get(), scope.get().strip()
+        button.configure(state="disabled")
+
+        def worker():
+            try:
+                settings = projects.get(name)
+                payload = semantic_search(Path(settings["repo"]), text, prefix, settings["endpoint"],
+                                          settings["model"], 5)
+                answer = json.dumps(payload, indent=2, ensure_ascii=False)
+            except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
+                answer = str(error)
+            messages.put(("semantic_result", (button, result, answer)))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    button = ttk.Button(fields, text="Buscar", command=submit)
+    button.grid(row=3, column=1, sticky="w", pady=4)

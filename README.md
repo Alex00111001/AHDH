@@ -136,3 +136,9 @@ Para una tarea, usa `{"version":1,"project":"demo","objective":"Corrige el error
 ### Enrutamiento de un perfil
 
 Con `"planner":"auto"`, AHDH comienza en local. Puede elegir Codex Plus al volver a enviar la misma tarea sobre el mismo commit si el último resultado local comparable falló la verificación y el perfil tiene `"allow_cloud":true`. Un fallo comparable del modo híbrido evita volver a escalar automáticamente. Los cambios de modelo, endpoint, verificador, presupuesto o alcance hacen que el historial deje de ser comparable. `queue` y `show ID` muestran la decisión y las ejecuciones en las que se basó. La recuperación conserva la decisión original.
+
+## Búsqueda semántica local
+
+`py -3.12 -m ahdh search C:/dev/repo "cuánto cuesta mandar un paquete" --scope src` clasifica candidatos Python comprometidos en Git. En la GUI, **Búsqueda** utiliza el modelo y endpoint de un perfil guardado. Usa `.` para abarcar todo el repositorio y un ámbito más acotado para archivos que podrían quedar fuera del catálogo.
+
+AHDH preselecciona hasta 12 archivos por coincidencias léxicas en las rutas. El modelo local clasifica sus rutas, símbolos y descripciones de módulo. La salida registra el commit, la huella del modelo y cuántos candidatos se clasificaron. Esta búsqueda exploratoria requiere Ollama en loopback y comparte el bloqueo de ejecución de AHDH. Los resultados se pueden incorporar a una tarea mediante sus archivos o símbolos.

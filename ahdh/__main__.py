@@ -6,7 +6,8 @@ from pathlib import Path
 import subprocess
 import sys
 
-from .core import Journal
+from .core import Journal, MODEL
+from .semantic import semantic_search
 from .projects import Projects
 from .metrics import format_metrics, read_metrics
 from .lifecycle import last_status, prepare, recover, request_cancel, wait_cancel
@@ -43,6 +44,13 @@ def main():
     register = commands.add_parser("project-add", help="Guardar un perfil de proyecto JSON")
     register.add_argument("profile", type=Path)
     register.add_argument("--replace", action="store_true")
+    search = commands.add_parser("search", help="Buscar archivos relacionados mediante Ollama local")
+    search.add_argument("repo", type=Path)
+    search.add_argument("query")
+    search.add_argument("--scope", required=True, help="Ruta relativa de archivo o directorio")
+    search.add_argument("--endpoint", default="http://127.0.0.1:11434")
+    search.add_argument("--model", default=MODEL)
+    search.add_argument("--limit", type=int, default=5)
     args = parser.parse_args()
     journal = Journal(args.state_dir.resolve())
     if args.command == "gui":
@@ -70,6 +78,10 @@ def main():
         print(json.dumps(events, indent=2, ensure_ascii=False))
         return 0
     try:
+        if args.command == "search":
+            print(json.dumps(semantic_search(args.repo.resolve(strict=True), args.query, args.scope,
+                                             args.endpoint, args.model, args.limit), indent=2, ensure_ascii=False))
+            return 0
         projects = Projects(journal)
         if args.command == "projects":
             print(json.dumps(projects.list(), indent=2, ensure_ascii=False))
