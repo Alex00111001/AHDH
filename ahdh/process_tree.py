@@ -34,7 +34,8 @@ class BasicLimits(c.Structure):
 
 class ExtendedLimits(c.Structure):
     _fields_ = [("basic", BasicLimits), ("io_counters", c.c_ulonglong * 6),
-                ("memory_limits_and_peaks", c.c_size_t * 4)]
+                ("process_memory_limit", c.c_size_t), ("job_memory_limit", c.c_size_t),
+                ("peak_process_memory", c.c_size_t), ("peak_job_memory", c.c_size_t)]
 
 
 class Accounting(c.Structure):
@@ -64,6 +65,12 @@ class ProcessTree:
                 raise c.WinError(c.get_last_error())
         finally:
             close(handle)
+
+    def peak_commit_bytes(self):
+        result = ExtendedLimits()
+        if query_info(self.handle, 9, c.byref(result), c.sizeof(result), None):
+            return result.peak_job_memory or None
+        return None
 
     def stop(self):
         if not terminate(self.handle, 1):

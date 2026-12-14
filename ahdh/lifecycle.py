@@ -237,6 +237,9 @@ def run_job(journal, run, notify=lambda event: None, interrupt=None):
                         if not child.stdin.closed:
                             child.stdin.close()
                         tree.stop()
+                        peak = tree.peak_commit_bytes()
+                        if peak is not None:
+                            journal.record(run, "process_resources", peak_commit_bytes=peak)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             failure = {"error": str(error)}
         result = next((e for e in reversed(journal.events(run)) if e["event"] == "worker_result"), None)

@@ -125,6 +125,7 @@ def read_metrics(journal, run):
     test_times = [e.get("elapsed_ns") for e in records("baseline") + tests]
     test_elapsed = seconds(sum(test_times)) if test_times and all(type(ns) is int for ns in test_times) else None
 
+    resources, _ = first("process_resources")
     return {
         "id": run,
         "mode": "hybrid" if planner == "codex-plus" else "local",
@@ -140,6 +141,7 @@ def read_metrics(journal, run):
         "mimo": combined_usage(editor, search),
         "mimo_editor": editor,
         "mimo_search": search,
+        "resources": {"worker_peak_commit_bytes": resources.get("peak_commit_bytes")},
         "retries": max(0, editor["calls"] - 1),
         "verification": {
             "exit_code": tests[-1]["exit_code"] if tests else None,
@@ -178,11 +180,12 @@ def format_metrics(items):
     ]
     models = [
         (r["id"][:12], usage(r["codex"]), usage(r["mimo"]), usage(r["mimo_search"]), str(r["retries"]),
+         duration(peak / (1024 ** 2) if (peak := r["resources"]["worker_peak_commit_bytes"]) is not None else None),
          RESULT_LABELS.get(r["result"], r["result"]))
         for r in items
     ]
     return ("Tiempos en segundos\n" + table(
         ("Ejecución", "Modo", "Cola", "Total activo", "Codex", "MiMo total", "Búsqueda", "Pruebas"), timing)
         + "\n\nTokens de entrada/salida\n" + table(
-        ("Ejecución", "Codex (E/S)", "MiMo total (E/S)", "Búsqueda (E/S)", "Reintentos", "Resultado"), models)
+        ("Ejecución", "Codex (E/S)", "MiMo total (E/S)", "Búsqueda (E/S)", "Reintentos", "Memoria comprometida (MiB)", "Resultado"), models)
         + "\n\n— sin dato registrado · * conteo parcial")
