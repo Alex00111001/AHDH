@@ -8,7 +8,7 @@ import sys
 
 from .repository import blob_batch
 
-PARSER = f"python-ast-v1-{sys.version_info.major}.{sys.version_info.minor}"
+PARSER = f"python-ast-v2-{sys.version_info.major}.{sys.version_info.minor}"
 BATCH = 256
 
 
@@ -39,7 +39,11 @@ def analyze(raw, name):
             imports.extend((0, item.name, ()) for item in node.names)
         elif isinstance(node, ast.ImportFrom):
             imports.append((node.level, node.module, tuple(item.name for item in node.names)))
-    return {"symbols": list(dict.fromkeys(definitions(tree.body))), "imports": imports}
+    return {"symbols": list(dict.fromkeys(definitions(tree.body))), "imports": imports,
+            "description": (ast.get_docstring(tree) or "")[:350],
+            "definition_docs": " ".join((ast.get_docstring(node) or "")[:160] for node in ast.walk(tree)
+                                         if isinstance(node, (ast.ClassDef, ast.FunctionDef,
+                                                              ast.AsyncFunctionDef)))[:3000]}
 
 
 def read_cache(db, objects):
@@ -61,6 +65,8 @@ def read_cache(db, objects):
                 if entry is None or (
                     isinstance(entry, dict) and isinstance(entry.get("symbols"), list)
                     and isinstance(entry.get("imports"), list)
+                    and isinstance(entry.get("description"), str)
+                    and isinstance(entry.get("definition_docs"), str)
                 ):
                     result[oid.encode()] = entry
             except ValueError:

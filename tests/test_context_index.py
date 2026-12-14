@@ -87,5 +87,22 @@ class ContextIndexTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "otro commit"):
             augment_context(context, self.repo, revision, {**ranked, "revision": self.base})
 
+    def test_semantic_shortlist_uses_symbols_and_docstrings_beyond_paths(self):
+        from ahdh.context_index import analyze
+        from ahdh.semantic import shortlist
+
+        distractors = [(f"a/generated_{i:02}.py", b"unrelated", 20) for i in range(20)]
+        entries = [*distractors, ("z/helpers.py", b"reference", 100)]
+        records = {
+            b"unrelated": analyze(b"def generated(): pass", "generated.py"),
+            b"reference": analyze(
+                b'def parse_timestamp():\n    """Read an offset from ISO timestamps."""\n', "helpers.py"
+            ),
+        }
+        result = shortlist(entries, records, "Lee una fecha", "parse ISO timestamp offset")
+        self.assertEqual(result[0]["path"], "z/helpers.py")
+        self.assertEqual(len(result), 12)
+
+
 if __name__ == "__main__":
     unittest.main()

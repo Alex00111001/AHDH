@@ -263,7 +263,7 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
 
             ranked = semantic_search(task.repo, task.objective, task.semantic_scope, task.endpoint,
                                      task.model, 3, revision=revision, slot_owned=managed,
-                                     exclude=context.files)
+                                     exclude=context.files, database=journal.root / "context-index.sqlite")
             added = augment_context(context, task.repo, revision, ranked)
             event("semantic_context", **ranked, added=added)
         event("context", files=context.metadata, editable=list(context.editable),

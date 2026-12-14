@@ -78,7 +78,7 @@ def launch(journal):
     queue_scroll.pack(side="right", fill="y")
     table.pack(fill="both", expand=True)
     messages = queue.Queue()
-    semantic_tab(tabs, projects, messages)
+    semantic_tab(tabs, projects, messages, journal.root / "context-index.sqlite")
     reviewed = None
     active = None
     selected = None
@@ -425,7 +425,7 @@ def project_tab(tabs, projects):
     show(template)
 
 
-def semantic_tab(tabs, projects, messages):
+def semantic_tab(tabs, projects, messages, database):
     frame = ttk.Frame(tabs, padding=8)
     tabs.add(frame, text="Búsqueda")
     fields = ttk.Frame(frame)
@@ -454,7 +454,7 @@ def semantic_tab(tabs, projects, messages):
             try:
                 settings = projects.get(name)
                 payload = semantic_search(Path(settings["repo"]), text, prefix, settings["endpoint"],
-                                          settings["model"], 5)
+                                          settings["model"], 5, database=database)
                 answer = json.dumps(payload, indent=2, ensure_ascii=False)
             except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
                 answer = str(error)

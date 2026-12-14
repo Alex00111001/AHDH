@@ -80,7 +80,8 @@ def main():
     try:
         if args.command == "search":
             print(json.dumps(semantic_search(args.repo.resolve(strict=True), args.query, args.scope,
-                                             args.endpoint, args.model, args.limit), indent=2, ensure_ascii=False))
+                                             args.endpoint, args.model, args.limit,
+                                             database=journal.root / "context-index.sqlite"), indent=2, ensure_ascii=False))
             return 0
         projects = Projects(journal)
         if args.command == "projects":

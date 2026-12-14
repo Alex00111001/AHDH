@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from tempfile import TemporaryDirectory
 from pathlib import Path
 from time import perf_counter
 
@@ -27,19 +28,26 @@ def main():
     args = parser.parse_args()
     repo = args.repo.resolve(strict=True)
     revision = git(repo, "rev-parse", "HEAD").stdout.decode().strip()
+    with TemporaryDirectory(prefix="ahdh-semantic-index-") as directory:
+        cases = evaluate(args, repo, revision, Path(directory) / "index.sqlite")
+    with args.output.open("x", encoding="utf-8") as file:
+        json.dump({"cases": cases, "hits_at_3": sum(case["rank"] is not None for case in cases)},
+                  file, ensure_ascii=False, indent=2)
+
+
+def evaluate(args, repo, revision, database):
     cases = []
     for query, expected in CASES:
         git(repo, "cat-file", "-e", f"{revision}:{expected}")
         start = perf_counter()
-        result = semantic_search(repo, query, "django", args.endpoint, args.model, 3, revision=revision)
+        result = semantic_search(repo, query, "django", args.endpoint, args.model, 3, revision=revision,
+                                 database=database)
         rank = next((index for index, name in enumerate(result["results"], 1) if name == expected), None)
         cases.append({
             "query": query, "expected": expected, "rank": rank,
             "seconds": round(perf_counter() - start, 3), **result,
         })
-    with args.output.open("x", encoding="utf-8") as file:
-        json.dump({"cases": cases, "hits_at_3": sum(case["rank"] is not None for case in cases)},
-                  file, ensure_ascii=False, indent=2)
+    return cases
 
 
 if __name__ == "__main__":
