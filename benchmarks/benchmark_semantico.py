@@ -1,0 +1,46 @@
+"""Measure semantic retrieval against known Django references."""
+
+import argparse
+import json
+from pathlib import Path
+from time import perf_counter
+
+from ahdh.repository import git
+from ahdh.semantic import semantic_search
+
+CASES = (
+    ("Convert a duration to an ISO 8601 representation", "django/utils/duration.py"),
+    ("Lee una fecha y hora con zona horaria desde una cadena", "django/utils/dateparse.py"),
+    ("Marca texto HTML como seguro para evitar el escape automático", "django/utils/safestring.py"),
+    ("Administra conexiones persistentes con distintos motores de base de datos", "django/db/utils.py"),
+    ("Does an uploaded file stay in memory or spill onto disk?", "django/core/files/uploadhandler.py"),
+    ("Resuelve una ruta web a la vista correspondiente", "django/urls/resolvers.py"),
+)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("repo", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--endpoint", default="http://127.0.0.1:11434")
+    parser.add_argument("--model", default="mimo-v2.6:9b")
+    args = parser.parse_args()
+    repo = args.repo.resolve(strict=True)
+    revision = git(repo, "rev-parse", "HEAD").stdout.decode().strip()
+    cases = []
+    for query, expected in CASES:
+        git(repo, "cat-file", "-e", f"{revision}:{expected}")
+        start = perf_counter()
+        result = semantic_search(repo, query, "django", args.endpoint, args.model, 3, revision=revision)
+        rank = next((index for index, name in enumerate(result["results"], 1) if name == expected), None)
+        cases.append({
+            "query": query, "expected": expected, "rank": rank,
+            "seconds": round(perf_counter() - start, 3), **result,
+        })
+    with args.output.open("x", encoding="utf-8") as file:
+        json.dump({"cases": cases, "hits_at_3": sum(case["rank"] is not None for case in cases)},
+                  file, ensure_ascii=False, indent=2)
+
+
+if __name__ == "__main__":
+    main()
