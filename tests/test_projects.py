@@ -47,3 +47,35 @@ class ProjectsTests(unittest.TestCase):
         self.registry.save({**self.profile, "planner": "codex-plus", "allow_cloud": True},
                            self.root, replace=True)
         self.assertEqual(self.task().planner, "codex-plus")
+
+    def test_auto_escalates_only_after_matching_local_failure_and_consent(self):
+        from ahdh.lifecycle import prepare, recover
+
+        journal = Journal(self.root / "state")
+        config = {**self.profile, "planner": "auto", "allow_cloud": True}
+        self.registry.save(config, self.root)
+
+        def queued(**fields):
+            run = prepare(self.task(**fields), journal)
+            return run, journal.events(run)[0]
+
+        local, event = queued()
+        self.assertEqual(event["routing"]["reason"], "no_comparable_local_failure")
+        journal.record(local, "verification_failed")
+
+        _, different = queued(objective="Different task")
+        self.assertEqual(different["task"]["planner"], "local")
+        hybrid, event = queued()
+        self.assertEqual(event["task"]["planner"], "codex-plus")
+        self.assertEqual(event["routing"]["evidence"]["local"]["run"], local)
+        journal.record(hybrid, "verification_failed")
+        _, compared = queued()
+        self.assertEqual(compared["routing"]["reason"], "hybrid_also_failed")
+
+        recovered = recover(journal, local)
+        self.assertEqual(journal.events(recovered)[0]["task"]["planner"], "local")
+
+        self.registry.save({**config, "allow_cloud": False}, self.root, replace=True)
+        _, denied = queued()
+        self.assertEqual(denied["routing"]["reason"], "cloud_not_authorized")
+        self.assertEqual(denied["task"]["planner"], "local")

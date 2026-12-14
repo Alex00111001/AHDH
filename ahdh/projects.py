@@ -1,6 +1,7 @@
 """Shared persistent project profiles for the CLI and desktop."""
 
 from contextlib import closing
+from dataclasses import replace
 import json
 from pathlib import Path
 import re
@@ -44,7 +45,9 @@ class Projects:
         allow_cloud = data.get("allow_cloud", False)
         if type(allow_cloud) is not bool:
             raise ValueError("allow_cloud debe ser un booleano.")
-        task = Task.from_data({**data, "version": 1, "objective": "Validate project settings"}, base)
+        planner = data.get("planner", "local")
+        task = Task.from_data({**data, "planner": "local" if planner == "auto" else planner,
+                               "version": 1, "objective": "Validate project settings"}, base)
         if task.planner == "codex-plus" and not allow_cloud:
             raise ValueError("Codex Plus requiere allow_cloud=true en el perfil.")
         root = Path(git(task.repo, "rev-parse", "--show-toplevel").stdout.decode("utf-8").strip()).resolve()
@@ -52,7 +55,7 @@ class Projects:
             raise ValueError("Selecciona la raíz del repositorio Git.")
         git(root, "rev-parse", "--verify", "HEAD^{commit}")
         profile = {"name": name, "repo": str(root), "verify": list(task.verify), "model": task.model,
-                   "endpoint": task.endpoint, "planner": task.planner, "max_attempts": task.max_attempts,
+                   "endpoint": task.endpoint, "planner": planner, "max_attempts": task.max_attempts,
                    "allow_cloud": allow_cloud}
         statement = "INSERT INTO projects (name, settings) VALUES (?, ?)"
         if replace:
@@ -73,4 +76,7 @@ class Projects:
                 raise ValueError("Una tarea con perfil solo puede declarar el objetivo, los símbolos y los archivos.")
             profile = self.get(task["project"])
             task = {**profile, **task}
+            if profile["planner"] == "auto":
+                resolved = Task.from_data({**task, "planner": "local"}, manifest.parent)
+                return replace(resolved, auto_cloud=profile["allow_cloud"])
         return Task.from_data(task, manifest.parent)

@@ -132,3 +132,7 @@ Las dependencias Python que no caben completas pueden entrar como fragmentos de 
 Ejemplo de perfil: `{"name":"demo","repo":"C:/dev/demo","verify":["py.exe","-3.12","-B","verify.py"],"planner":"local","allow_cloud":false}`. Los perfiles aceptan también `model`, `endpoint` y `max_attempts`. Seleccionar `codex-plus` requiere `allow_cloud: true`.
 
 Para una tarea, usa `{"version":1,"project":"demo","objective":"Corrige el error","files":["shipping.py"]}`. La tarea hereda la configuración del proyecto al entrar en cola. Los cambios posteriores al perfil se aplican a nuevas tareas.
+
+### Enrutamiento de un perfil
+
+Con `"planner":"auto"`, AHDH comienza en local. Puede elegir Codex Plus al volver a enviar la misma tarea sobre el mismo commit si el último resultado local comparable falló la verificación y el perfil tiene `"allow_cloud":true`. Un fallo comparable del modo híbrido evita volver a escalar automáticamente. Los cambios de modelo, endpoint, verificador, presupuesto o alcance hacen que el historial deje de ser comparable. `queue` y `show ID` muestran la decisión y las ejecuciones en las que se basó. La recuperación conserva la decisión original.

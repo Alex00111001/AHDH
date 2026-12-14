@@ -46,6 +46,7 @@ class Task:
     endpoint: str
     planner: str = "local"
     max_attempts: int = DEFAULT_ATTEMPTS
+    auto_cloud: bool | None = None
 
     @classmethod
     def load(cls, manifest):

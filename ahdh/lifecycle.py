@@ -18,6 +18,7 @@ from .core import Task, execute
 from .process_tree import ProcessTree
 from .repository import git
 from .review import RUN_ID
+from .routing import choose_route
 
 TERMINAL = {"review", "verification_failed", "planner_blocked", "failed", "cancelled", "interrupted", "stale"}
 
@@ -38,8 +39,12 @@ def prepare(task, journal, previous=None):
     revision = revision_at(task.repo)
     if previous and revision != previous["revision"]:
         raise ValueError("La revisión Git cambió. Crea una tarea nueva para el HEAD actual.")
+    if previous:
+        routing = previous.get("routing")
+    else:
+        task, routing = choose_route(task, journal, revision)
     run = uuid.uuid4().hex
-    journal.record(run, "queued", task=snapshot(task), revision=revision,
+    journal.record(run, "queued", task=snapshot(task), revision=revision, routing=routing,
                    recovered_from=previous["run"] if previous else None)
     return run
 
@@ -165,7 +170,8 @@ def recover(journal, run):
         cleanup(journal, run)
         params = dict(original["task"])
         params["repo"] = Path(params["repo"])
-        return prepare(Task(**params), journal, previous={"run": run, "revision": original["revision"]})
+        return prepare(Task(**params), journal, previous={"run": run, "revision": original["revision"],
+                                                               "routing": original.get("routing")})
 
 
 def finish_run(journal, run, status, details):
