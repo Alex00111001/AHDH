@@ -69,24 +69,31 @@ class ProjectsTests(unittest.TestCase):
         repo = self.root / "repo"
         (repo / "src").mkdir()
         (repo / "src/fee.py").write_text("def calculate(): return 10\n", encoding="utf-8")
+        (repo / "consumer.py").write_text("from src.fee import calculate\n", encoding="utf-8")
+        (repo / "integration.py").write_text("import consumer\n", encoding="utf-8")
         (repo / "other.py").write_text("OTHER = 1\n", encoding="utf-8")
         git(repo, "add", ".")
         git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
             "commit", "-qm", "Source")
         command = ["py.exe", "verify_fee.py"]
+        integration = ["py.exe", "verify_integration.py"]
         self.registry.save({
-            **self.profile, "verification_profiles": {"fee": [command]},
-            "verification_paths": {"fee": ["src"]},
+            **self.profile, "verification_profiles": {"fee": [command], "integration": [integration]},
+            "verification_paths": {"fee": ["src", "consumer.py"], "integration": ["integration.py"]},
         }, self.root)
         journal = Journal(self.root / "state")
         scoped = prepare(self.task(symbols=["calculate"]), journal)
         event = journal.events(scoped)[0]
         self.assertEqual(event["task"]["verify"], command)
-        self.assertEqual(event["verification"]["profiles"], {"fee": ["src/fee.py"]})
+        self.assertEqual(event["verification"]["profiles"], {
+            "fee": ["src/fee.py", "consumer.py"], "integration": ["integration.py"],
+        })
+        self.assertEqual(event["verification"]["consumers"], ["consumer.py", "integration.py"])
+        self.assertEqual(event["task"]["verify_additional"], [integration])
         mixed = prepare(self.task(files=["src/fee.py", "other.py"]), journal)
         event = journal.events(mixed)[0]
         self.assertTrue(event["verification"]["default_included"])
-        self.assertEqual(event["task"]["verify_additional"], [command])
+        self.assertEqual(event["task"]["verify_additional"], [command, integration])
 
     def test_auto_escalates_only_after_matching_local_failure_and_consent(self):
         from ahdh.lifecycle import prepare, recover

@@ -53,6 +53,7 @@ class Context:
     omitted: dict[str, str]
 
     index_stats: dict[str, int]
+    consumers: tuple[str, ...] = ()
 
 
 
@@ -218,6 +219,23 @@ def imports(module):
 
 
 
+def downstream_consumers(editable, modules, by_module):
+    reverse = defaultdict(set)
+    for consumer, module in modules.items():
+        for imported, _ in imports(module):
+            for dependency in by_module.get(imported, ()):
+                if consumer != dependency:
+                    reverse[dependency].add(consumer)
+    seen = set(editable)
+    pending = deque(editable)
+    while pending:
+        for consumer in reverse.get(pending.popleft(), ()):
+            if consumer not in seen:
+                seen.add(consumer)
+                pending.append(consumer)
+    return tuple(sorted(seen.difference(editable)))
+
+
 def dependency_fragment(text, names, budget):
 
     lines = text.splitlines(keepends=True)
@@ -272,7 +290,7 @@ def dependency_fragment(text, names, budget):
 
 
 
-def select_context(repo, revision, explicit, symbols, objective, database=None):
+def select_context(repo, revision, explicit, symbols, objective, database=None, *, include_consumers=False):
 
     clock = time.perf_counter_ns()
 
@@ -458,5 +476,6 @@ def select_context(repo, revision, explicit, symbols, objective, database=None):
 
     index_stats["context_files_read"] = len(files)
 
-    return Context(files, metadata, editable, omitted, index_stats)
+    consumers = downstream_consumers(editable, modules, by_module) if include_consumers else ()
+    return Context(files, metadata, editable, omitted, index_stats, consumers)
 

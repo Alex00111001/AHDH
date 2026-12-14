@@ -41,15 +41,16 @@ def resolve_verification(task, journal, revision):
     if not policy:
         return task, None
     context = select_context(task.repo, revision, task.files, task.symbols, task.objective,
-                             database=journal.root / "context-index.sqlite")
+                             database=journal.root / "context-index.sqlite", include_consumers=True)
+    impacted = (*context.editable, *context.consumers)
     matches = {
-        name: [path for path in context.editable if any(
+        name: [path for path in impacted if any(
             path == prefix or path.startswith(prefix + "/") for prefix in prefixes)]
         for name, prefixes in policy["paths"].items()
     }
     selected = {name: paths for name, paths in matches.items() if paths}
     covered = {path for paths in selected.values() for path in paths}
-    fallback = not selected or any(path not in covered for path in context.editable)
+    fallback = not selected or any(path not in covered for path in impacted)
     commands = [task.verify, *task.verify_additional] if fallback else []
     commands.extend(tuple(command) for name in selected for command in policy["profiles"][name])
     commands = list(dict.fromkeys(commands))
@@ -58,6 +59,7 @@ def resolve_verification(task, journal, revision):
     return replace(task, verify=commands[0], verify_additional=tuple(commands[1:]),
                    verification_policy=None), {
         "profiles": selected, "default_included": fallback, "editable": list(context.editable),
+        "consumers": list(context.consumers),
     }
 
 
