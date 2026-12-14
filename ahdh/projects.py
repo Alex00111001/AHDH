@@ -12,7 +12,7 @@ from .repository import git
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,47}")
 PROFILE_FIELDS = {"name", "repo", "verify", "model", "endpoint", "planner", "max_attempts", "allow_cloud"}
-TASK_FIELDS = {"version", "project", "objective", "files", "symbols"}
+TASK_FIELDS = {"version", "project", "objective", "files", "symbols", "semantic_scope"}
 
 
 class Projects:

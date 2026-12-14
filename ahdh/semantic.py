@@ -1,14 +1,15 @@
 """Rank a bounded catalog of committed Python files with local MiMo."""
 
 import ast
+from contextlib import nullcontext
 import json
 from pathlib import PurePosixPath
 import re
 
-from .context import IGNORED, repository_files
+from .context import CONTEXT_BYTES, IGNORED, MAX_CONTEXT_FILES, MAX_FILE_BYTES, repository_files
 from .context_index import analyze
 from .core import Ollama
-from .repository import blob_batch, git, validate_path
+from .repository import blob_batch, digest, git, validate_path
 from .scheduler import execution_slot
 
 MAX_CANDIDATES = 12
@@ -26,7 +27,7 @@ def words(text):
     return set(re.findall(r"[^\W_]+", text.casefold()))
 
 
-def semantic_search(repo, query, scope, endpoint, model, limit):
+def semantic_search(repo, query, scope, endpoint, model, limit, *, revision=None, slot_owned=False, exclude=()):
     from urllib.parse import urlsplit
 
     if not query.strip() or len(query.encode()) > 1800:
@@ -40,11 +41,11 @@ def semantic_search(repo, query, scope, endpoint, model, limit):
         raise ValueError("La búsqueda solo utiliza un endpoint HTTP de Ollama en 127.0.0.1.")
     if scope != ".":
         validate_path(scope)
-    revision = git(repo, "rev-parse", "--verify", "HEAD^{commit}").stdout.decode().strip()
+    revision = revision or git(repo, "rev-parse", "--verify", "HEAD^{commit}").stdout.decode().strip()
     tracked = repository_files(repo, revision)
     candidates = [
         name for name, (_, size) in tracked.items()
-        if (scope == "." or name == scope or name.startswith(scope + "/"))
+        if name not in exclude and (scope == "." or name == scope or name.startswith(scope + "/"))
         and name.endswith(".py") and 0 < size <= 256 * 1024
         and not IGNORED.intersection(part.casefold() for part in PurePosixPath(name).parts[:-1])
     ]
@@ -63,9 +64,11 @@ def semantic_search(repo, query, scope, endpoint, model, limit):
         if len(json.dumps([*catalog, entry], ensure_ascii=False).encode()) <= CATALOG_BYTES:
             catalog.append(entry)
     if not catalog:
+        if exclude:
+            return {"revision": revision, "scope": scope, "ranked_candidates": 0, "results": []}
         raise ValueError("No hay archivos Python analizables en el ámbito.")
     client = Ollama(f"http://127.0.0.1:{address.port}", model)
-    with execution_slot() as acquired:
+    with (nullcontext(True) if slot_owned else execution_slot()) as acquired:
         if not acquired:
             raise ValueError("AHDH está ejecutando otra tarea. Repite la búsqueda cuando termine.")
         identity = client.local_model()
@@ -90,3 +93,30 @@ def semantic_search(repo, query, scope, endpoint, model, limit):
             "scope": scope, "eligible_files": len(candidates), "ranked_candidates": len(catalog),
             "results": [catalog[i - 1]["path"] for i in ids[:limit]],
             "input_tokens": response.get("prompt_eval_count"), "output_tokens": response.get("eval_count")}
+
+
+def augment_context(context, repo, revision, ranked):
+    if ranked["revision"] != revision:
+        raise ValueError("La búsqueda corresponde a otro commit.")
+    if not ranked["results"]:
+        return []
+    tracked = repository_files(repo, revision)
+    remaining = CONTEXT_BYTES - sum(item["bytes"] for item in context.metadata.values())
+    entries = []
+    for name in dict.fromkeys(ranked["results"]):
+        if name in context.files:
+            continue
+        oid, size = tracked[validate_path(name)]
+        if size > min(MAX_FILE_BYTES, remaining) or len(context.files) + len(entries) >= MAX_CONTEXT_FILES:
+            context.omitted.setdefault(name, "semantic_budget")
+            continue
+        remaining -= size
+        entries.append((name, oid, size))
+    added = []
+    for name, raw in blob_batch(repo, entries):
+        context.files[name] = raw.decode("utf-8")
+        context.metadata[name] = {"sha256": digest(raw), "bytes": len(raw), "editable": False,
+                                  "reasons": ["semantic_search"]}
+        context.omitted.pop(name, None)
+        added.append(name)
+    return added

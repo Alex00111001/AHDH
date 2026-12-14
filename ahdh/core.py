@@ -47,6 +47,7 @@ class Task:
     planner: str = "local"
     max_attempts: int = DEFAULT_ATTEMPTS
     auto_cloud: bool | None = None
+    semantic_scope: str | None = None
 
     @classmethod
     def load(cls, manifest):
@@ -95,7 +96,14 @@ class Task:
                 endpoint.username or endpoint.password or endpoint.path not in ("", "/")
                 or endpoint.query or endpoint.fragment):
             raise ValueError("Ollama debe estar en http://127.0.0.1 con un puerto explícito.")
-        return cls(repo, objective, files, symbols, tuple(verify), model, f"http://127.0.0.1:{endpoint.port}", planner, attempts)
+        semantic_scope = data.get("semantic_scope")
+        if semantic_scope is not None:
+            if not isinstance(semantic_scope, str):
+                raise ValueError("semantic_scope debe ser una ruta relativa.")
+            if semantic_scope != ".":
+                validate_path(semantic_scope)
+        return cls(repo, objective, files, symbols, tuple(verify), model, f"http://127.0.0.1:{endpoint.port}",
+                   planner, attempts, semantic_scope=semantic_scope)
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -250,6 +258,14 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
         event("started", repo=str(task.repo), revision=revision, model=task.model, objective=task.objective, planner=task.planner)
         context = select_context(task.repo, revision, task.files, task.symbols, task.objective,
                                  database=journal.root / "context-index.sqlite")
+        if task.semantic_scope:
+            from .semantic import augment_context, semantic_search
+
+            ranked = semantic_search(task.repo, task.objective, task.semantic_scope, task.endpoint,
+                                     task.model, 3, revision=revision, slot_owned=managed,
+                                     exclude=context.files)
+            added = augment_context(context, task.repo, revision, ranked)
+            event("semantic_context", **ranked, added=added)
         event("context", files=context.metadata, editable=list(context.editable),
               omitted=context.omitted, bytes=sum(item["bytes"] for item in context.metadata.values()),
               index=context.index_stats)

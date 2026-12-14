@@ -69,6 +69,23 @@ class ContextIndexTests(unittest.TestCase):
         self.assertEqual(selection.index_stats["cache_available"], 0)
         self.assertIn("shop/fee.py", selection.files)
 
+    def test_semantic_augmentation_keeps_editable_scope_and_budget(self):
+        from ahdh.context import CONTEXT_BYTES
+        from ahdh.semantic import augment_context
+
+        (self.repo / "shop/one.py").write_bytes(b"# text for one\n" * 800)
+        (self.repo / "shop/two.py").write_bytes(b"# text for two\n" * 800)
+        revision = self.commit()
+        context = self.select(revision)
+        ranked = {"revision": revision, "results": ["shop/shipping.py", "shop/one.py",
+                                                    "shop/one.py", "shop/two.py"]}
+        self.assertEqual(augment_context(context, self.repo, revision, ranked), ["shop/one.py"])
+        self.assertEqual(context.editable, ("shop/shipping.py",))
+        self.assertFalse(context.metadata["shop/one.py"]["editable"])
+        self.assertEqual(context.omitted["shop/two.py"], "semantic_budget")
+        self.assertLessEqual(sum(item["bytes"] for item in context.metadata.values()), CONTEXT_BYTES)
+        with self.assertRaisesRegex(ValueError, "otro commit"):
+            augment_context(context, self.repo, revision, {**ranked, "revision": self.base})
 
 if __name__ == "__main__":
     unittest.main()
