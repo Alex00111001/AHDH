@@ -126,12 +126,18 @@ def semantic_search(repo, query, scope, endpoint, model, limit, *, revision=None
             or any(type(i) is not int or not 1 <= i <= len(catalog) for i in ids)
             or len(set(ids)) != len(ids)):
         raise ValueError("El clasificador devolviÃ³ identificadores invÃ¡lidos.")
+    requests = [item for item in (expansion, response) if item]
+    input_counts = [item["prompt_eval_count"] for item in requests if type(item.get("prompt_eval_count")) is int]
+    output_counts = [item["eval_count"] for item in requests if type(item.get("eval_count")) is int]
     return {"revision": revision, "model": model, "model_digest": identity.get("digest"),
             "scope": scope, "eligible_files": len(candidates), "ranked_candidates": len(catalog),
             "results": [catalog[i - 1]["path"] for i in ids[:limit]],
             "catalog": [entry["path"] for entry in catalog], "index": index,
-            "input_tokens": sum(item.get("prompt_eval_count") or 0 for item in (expansion, response)),
-            "output_tokens": sum(item.get("eval_count") or 0 for item in (expansion, response))}
+            "calls": len(requests),
+            "requests_with_token_counts": sum(type(item.get("prompt_eval_count")) is int
+                                               and type(item.get("eval_count")) is int for item in requests),
+            "input_tokens": sum(input_counts) if input_counts else None,
+            "output_tokens": sum(output_counts) if output_counts else None}
 
 
 def augment_context(context, repo, revision, ranked):

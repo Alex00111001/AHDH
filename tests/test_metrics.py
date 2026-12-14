@@ -1,0 +1,30 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from ahdh.core import Journal
+from ahdh.metrics import format_metrics, read_metrics
+
+
+class MetricsTests(unittest.TestCase):
+    def test_search_tokens_count_toward_mimo_but_not_editor_retries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = Journal(Path(directory))
+            run = "example"
+            journal.record(run, "started", planner="local")
+            journal.record(run, "semantic_context", calls=2, requests_with_token_counts=1,
+                           input_tokens=24, output_tokens=3, elapsed_ns=2_000_000_000)
+            for attempt in (1, 2):
+                journal.record(run, "editing", attempt=attempt)
+                journal.record(run, "proposal", prompt_tokens=50, generated_tokens=7)
+                journal.record(run, "editor_timing", elapsed_ns=1_000_000_000)
+            journal.record(run, "review")
+            metrics = read_metrics(journal, run)
+
+        self.assertEqual(metrics["mimo"]["calls"], 4)
+        self.assertEqual(metrics["mimo"]["requests_with_token_counts"], 3)
+        self.assertEqual(metrics["mimo"]["input_tokens"], 124)
+        self.assertEqual(metrics["mimo"]["output_tokens"], 17)
+        self.assertEqual(metrics["mimo"]["seconds"], 4)
+        self.assertEqual(metrics["retries"], 1)
+        self.assertIn("124/17*", format_metrics([metrics]))

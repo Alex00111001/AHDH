@@ -39,6 +39,44 @@ def model_usage(calls, usage, timings, fields):
     }
 
 
+def semantic_usage(events):
+    def call_count(event):
+        if "calls" in event:
+            return event["calls"]
+        if "model" not in event:
+            return 0
+        return 2 if "catalog" in event and event.get("eligible_files", 0) > 12 else 1
+
+    calls = sum(map(call_count, events))
+    reported = sum(event.get("requests_with_token_counts", call_count(event))
+                   for event in events if type(event.get("input_tokens")) is int
+                   and type(event.get("output_tokens")) is int)
+    timing = [event.get("elapsed_ns") for event in events]
+    return {
+        "calls": calls,
+        "requests_with_token_counts": reported,
+        "input_tokens": observed_total(events, "input_tokens", calls),
+        "output_tokens": observed_total(events, "output_tokens", calls),
+        "seconds": seconds(sum(timing)) if all(type(value) is int for value in timing) else None,
+    }
+
+
+def combined_usage(editor, search):
+    if not search["calls"]:
+        return editor
+
+    def total(field):
+        values = [usage[field] for usage in (editor, search) if usage[field] is not None]
+        return sum(values) if values else None
+
+    return {**editor, "calls": total("calls"),
+            "requests_with_token_counts": total("requests_with_token_counts"),
+            "input_tokens": total("input_tokens"), "output_tokens": total("output_tokens"),
+            "cached_input_tokens": None, "server_seconds": None,
+            "seconds": round(total("seconds"), 6) if editor["seconds"] is not None
+            and search["seconds"] is not None else None}
+
+
 def elapsed(start, end):
     return round(max(0, end - start), 6) if start is not None and end is not None else None
 
@@ -80,6 +118,7 @@ def read_metrics(journal, run):
                          ("prompt_tokens", "generated_tokens", "cached_prompt_tokens"))
     server_ns = observed_total(proposals, "duration_ns", editor["calls"])
     editor["server_seconds"] = seconds(server_ns) if server_ns is not None else None
+    search = semantic_usage(records("semantic_context"))
     tests = records("attempt_verification") or records("verified")
     test_times = [e.get("elapsed_ns") for e in records("baseline") + tests]
     test_elapsed = seconds(sum(test_times)) if test_times and all(type(ns) is int for ns in test_times) else None
@@ -96,7 +135,9 @@ def read_metrics(journal, run):
             "verification_seconds": test_elapsed,
         },
         "codex": codex,
-        "mimo": editor,
+        "mimo": combined_usage(editor, search),
+        "mimo_editor": editor,
+        "mimo_search": search,
         "retries": max(0, editor["calls"] - 1),
         "verification": {
             "exit_code": tests[-1]["exit_code"] if tests else None,
@@ -130,16 +171,16 @@ def format_metrics(items):
     timing = [
         (r["id"][:12], mode(r), duration(r["timing"]["queue_seconds"]),
          duration(r["timing"]["execution_seconds"]), duration(r["codex"]["seconds"]),
-         duration(r["mimo"]["seconds"]), duration(r["timing"]["verification_seconds"]))
+         duration(r["mimo"]["seconds"]), duration(r["mimo_search"]["seconds"]), duration(r["timing"]["verification_seconds"]))
         for r in items
     ]
     models = [
-        (r["id"][:12], usage(r["codex"]), usage(r["mimo"]), str(r["retries"]),
+        (r["id"][:12], usage(r["codex"]), usage(r["mimo"]), usage(r["mimo_search"]), str(r["retries"]),
          RESULT_LABELS.get(r["result"], r["result"]))
         for r in items
     ]
     return ("Tiempos en segundos\n" + table(
-        ("Ejecución", "Modo", "Cola", "Total activo", "Codex", "MiMo", "Pruebas"), timing)
+        ("Ejecución", "Modo", "Cola", "Total activo", "Codex", "MiMo total", "Búsqueda", "Pruebas"), timing)
         + "\n\nTokens de entrada/salida\n" + table(
-        ("Ejecución", "Codex (E/S)", "MiMo (E/S)", "Reintentos", "Resultado"), models)
+        ("Ejecución", "Codex (E/S)", "MiMo total (E/S)", "Búsqueda (E/S)", "Reintentos", "Resultado"), models)
         + "\n\n— sin dato registrado · * conteo parcial")

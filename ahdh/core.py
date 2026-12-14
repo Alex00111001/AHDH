@@ -261,11 +261,12 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
         if task.semantic_scope:
             from .semantic import augment_context, semantic_search
 
+            clock = time.perf_counter_ns()
             ranked = semantic_search(task.repo, task.objective, task.semantic_scope, task.endpoint,
                                      task.model, 3, revision=revision, slot_owned=managed,
                                      exclude=context.files, database=journal.root / "context-index.sqlite")
             added = augment_context(context, task.repo, revision, ranked)
-            event("semantic_context", **ranked, added=added)
+            event("semantic_context", **ranked, added=added, elapsed_ns=time.perf_counter_ns() - clock)
         event("context", files=context.metadata, editable=list(context.editable),
               omitted=context.omitted, bytes=sum(item["bytes"] for item in context.metadata.values()),
               index=context.index_stats)
