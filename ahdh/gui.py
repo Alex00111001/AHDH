@@ -1,0 +1,367 @@
+"""Native desktop client for the shared AHDH execution workflow."""
+
+import json
+from pathlib import Path
+import queue
+import subprocess
+import threading
+import time
+import tkinter as tk
+from tkinter import filedialog, messagebox, simpledialog, ttk
+
+from .core import Task
+from .lifecycle import prepare, recover, request_cancel, wait_cancel
+from .scheduler import process_queue, tasks
+from .metrics import format_metrics, read_metrics
+from .review import apply_review, load_review, read_patch
+
+
+def launch(journal):
+    root = tk.Tk()
+    root.title("AHDH")
+    root.geometry("900x600")
+    root.minsize(640, 380)
+    panel = ttk.Frame(root, padding=16)
+    panel.pack(fill="both", expand=True)
+    controls = ttk.Frame(panel)
+    controls.pack(fill="x")
+    manifest = tk.StringVar()
+    status = tk.StringVar(value="Selecciona un manifiesto de un repositorio de confianza.")
+    ttk.Label(controls, text="Manifiesto").pack(side="left")
+    ttk.Entry(controls, textvariable=manifest).pack(side="left", fill="x", expand=True, padx=8)
+
+    def choose():
+        value = filedialog.askopenfilename(filetypes=[("Manifiesto JSON", "*.json")])
+        if value:
+            manifest.set(value)
+
+    ttk.Button(controls, text="Abrir…", command=choose).pack(side="left")
+    review_bar = ttk.Frame(panel)
+    review_bar.pack(fill="x", pady=(8, 0))
+    ttk.Label(panel, textvariable=status, padding=(0, 10)).pack(fill="x")
+    tabs = ttk.Notebook(panel)
+    tabs.pack(fill="both", expand=True)
+
+    def tab(label):
+        frame = ttk.Frame(tabs)
+        tabs.add(frame, text=label)
+        text = tk.Text(frame, wrap="none", state="disabled", font="TkFixedFont")
+        bar = ttk.Scrollbar(frame, orient="vertical", command=text.yview)
+        text.configure(yscrollcommand=bar.set)
+        bar.pack(side="right", fill="y")
+        text.pack(fill="both", expand=True)
+        return text
+
+    events_view = tab("Ejecución")
+    context_view = tab("Contexto")
+    plan_view = tab("Plan")
+    checks_view = tab("Verificación")
+    patch_view = tab("Cambios para revisar")
+    metrics_view = tab("Métricas")
+    queue_frame = ttk.Frame(tabs)
+    tabs.add(queue_frame, text="Cola")
+    queue_bar = ttk.Frame(queue_frame, padding=8)
+    queue_bar.pack(fill="x")
+    table = ttk.Treeview(queue_frame, columns=("status", "repo", "objective"), height=12,
+                         show="tree headings", selectmode="extended")
+    for column, label, width in (
+        ("#0", "Ejecución", 185), ("status", "Estado", 125), ("repo", "Repositorio", 145),
+        ("objective", "Objetivo", 315),
+    ):
+        table.heading(column, text=label)
+        table.column(column, width=width, stretch=column == "objective")
+    queue_scroll = ttk.Scrollbar(queue_frame, orient="vertical", command=table.yview)
+    table.configure(yscrollcommand=queue_scroll.set)
+    queue_scroll.pack(side="right", fill="y")
+    table.pack(fill="both", expand=True)
+    messages = queue.Queue()
+    reviewed = None
+    active = None
+    selected = None
+    close_after_run = False
+    processing = False
+    queue_snapshot = []
+    queue_refresh_at = 0.0
+    stop_processing = threading.Event()
+
+    def fill(widget, value):
+        widget.configure(state="normal")
+        widget.delete("1.0", "end")
+        widget.insert("1.0", value)
+        widget.configure(state="disabled")
+
+    def set_busy(busy):
+        state = "disabled" if busy else "normal"
+        button.configure(state=state)
+        open_review_button.configure(state=state)
+        recover_button.configure(state=state)
+        cancel_button.configure(state="normal" if busy and active else "disabled")
+        apply_button.configure(state="normal" if not busy and reviewed else "disabled")
+        process_button.configure(state=state)
+
+    def render(run):
+        nonlocal reviewed, selected
+        events = journal.events(run)
+        if not events:
+            status.set("No se encontró esa ejecución.")
+            return
+        reviewed = None
+        selected = run
+        context = next((e for e in events if e["event"] == "context"), None)
+        plan = next((e for e in events if e["event"] == "plan"), None)
+        patch = next((e for e in events if e["event"] == "patch"), None)
+        fill(events_view, json.dumps(events, indent=2, ensure_ascii=False))
+        fill(context_view, json.dumps(context, indent=2, ensure_ascii=False) if context else "")
+        fill(plan_view, plan["instruction"] if plan else "")
+        checks = [e for e in events if e["event"] == "attempt_verification"]
+        if not checks:
+            checks = [e for e in events if e["event"] == "verified"]
+        fill(checks_view, "\n\n".join(
+            f"Intento {entry.get('attempt', 1)} · Código de salida {entry['exit_code']}\n{entry['output']}"
+            for entry in checks))
+        fill(patch_view, "")
+        fill(metrics_view, format_metrics([read_metrics(journal, run)]))
+        if patch:
+            try:
+                reviewed = load_review(journal, run)
+            except (OSError, ValueError):
+                try:
+                    snapshot = read_patch(journal, run, patch["sha256"])
+                    fill(patch_view, snapshot.decode("utf-8", errors="replace"))
+                except (OSError, ValueError) as error:
+                    fill(patch_view, str(error))
+            else:
+                fill(patch_view, reviewed.patch.decode("utf-8", errors="replace"))
+            tabs.select(patch_view.master)
+        status.set(f"{events[-1]['event']} · {run}")
+        set_busy(False)
+
+    def open_review():
+        run = simpledialog.askstring("Abrir revisión", "Identificador de ejecución", parent=root)
+        if run and run.strip():
+            render(run.strip())
+
+    def submit(start_now):
+        try:
+            task = Task.load(Path(manifest.get()).resolve())
+            run = prepare(task, journal)
+        except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
+            status.set(str(error))
+            return
+        update_queue()
+        table.selection_set(run)
+        table.see(run)
+        if start_now:
+            launch_run(run)
+        else:
+            tabs.select(queue_frame)
+            status.set(f"En cola · {run}")
+
+    def update_queue():
+        nonlocal queue_snapshot, queue_refresh_at
+        queue_refresh_at = time.monotonic() + 0.6
+        jobs = tasks(journal)
+        if jobs != queue_snapshot:
+            existing = set(table.get_children())
+            for job in jobs:
+                run = job["id"]
+                values = (job["status"], Path(job["repo"]).name, job["objective"])
+                if run in existing:
+                    table.item(run, values=values)
+                else:
+                    table.insert("", "end", iid=run, text=run, values=values)
+            queue_snapshot = jobs
+        queue_selection()
+
+    def queue_selection(_event=None):
+        selection = table.selection()
+        pending = len(selection) == 1 and table.set(selection[0], "status") in {"queued", "running"}
+        cancel_pending.configure(state="normal" if pending else "disabled")
+        compare_button.configure(state="normal" if selection else "disabled")
+
+    def compare_selected():
+        runs = table.selection()
+        if runs:
+            fill(metrics_view, format_metrics([read_metrics(journal, run) for run in runs]))
+            tabs.select(metrics_view.master)
+
+    def open_selected(_event=None):
+        selection = table.selection()
+        if not processing and len(selection) == 1:
+            render(selection[0])
+
+    def cancel_selected():
+        selection = table.selection()
+        if len(selection) != 1:
+            return
+        run = selection[0]
+        if not request(run):
+            return
+        cancel_pending.configure(state="disabled")
+
+        def waiter():
+            try:
+                result = wait_cancel(journal, run)
+            except (OSError, ValueError) as error:
+                messages.put(("queue_status", str(error)))
+            else:
+                messages.put(("queue_status", f"{result} · {run}"))
+
+        threading.Thread(target=waiter, daemon=True).start()
+
+    def start_recovery():
+        run = simpledialog.askstring("Recuperar tarea", "Identificador de la ejecución original",
+                                     initialvalue=selected or "", parent=root)
+        if not run or not run.strip():
+            return
+        try:
+            recovered = recover(journal, run.strip())
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            status.set(str(error))
+            return
+        launch_run(recovered)
+
+    def launch_run(run=None):
+        nonlocal reviewed, active, processing
+        reviewed = None
+        active = run
+        processing = True
+        stop_processing.clear()
+        set_busy(True)
+        for view in (events_view, patch_view, context_view, plan_view, checks_view, metrics_view):
+            fill(view, "")
+        status.set(f"En cola · {run}" if run else "Procesando cola…")
+
+        def worker():
+            try:
+                completed = process_queue(journal, until=run, stop=stop_processing.is_set,
+                                          notify=lambda job, event: messages.put(("status", (job, event))))
+            except Exception as error:
+                messages.put(("run_error", str(error)))
+            else:
+                result = run or (completed[-1]["id"] if completed else None)
+                messages.put(("run_result", result))
+
+        threading.Thread(target=worker, daemon=False).start()
+
+    def request(run):
+        try:
+            request_cancel(journal, run)
+        except (OSError, ValueError) as error:
+            status.set(str(error))
+            return False
+        status.set(f"Cancelando… · {run}")
+        return True
+
+    def cancel():
+        if active and request(active):
+            cancel_button.configure(state="disabled")
+            return True
+        return False
+
+    def approve():
+        if reviewed is None:
+            return
+        review = reviewed
+        confirmed = messagebox.askyesno(
+            "Aprobar y aplicar el parche",
+            f"Repositorio: {review.repo}\nRevisión: {review.revision}\n"
+            f"SHA-256: {review.sha256}\n\n¿Apruebas aplicar este parche al directorio de trabajo?",
+            parent=root, default="no",
+        )
+        if not confirmed:
+            status.set("Aplicación cancelada.")
+            return
+        set_busy(True)
+        status.set("Comprobando la revisión y aplicando el parche…")
+
+        def worker():
+            try:
+                apply_review(journal, review.run, review.sha256)
+            except Exception as error:
+                messages.put(("rejected", (review.run, str(error))))
+            else:
+                messages.put(("result", review.run))
+
+        threading.Thread(target=worker, daemon=False).start()
+
+    def poll():
+        nonlocal poll_id, active, processing
+        if time.monotonic() >= queue_refresh_at:
+            update_queue()
+        while not messages.empty():
+            kind, value = messages.get_nowait()
+            if kind == "status":
+                active, caption = value
+                cancel_button.configure(state="disabled" if caption == "cancel_requested" else "normal")
+                display = "MiMo está corrigiendo el parche…" if caption == "retrying" else caption
+                status.set(f"{display} · {active}")
+            elif kind == "queue_status":
+                status.set(value)
+                update_queue()
+            elif kind in ("run_result", "run_error"):
+                active = None
+                processing = False
+                update_queue()
+                if close_after_run:
+                    root.destroy()
+                    return
+                if kind == "run_result" and value:
+                    render(value)
+                elif kind == "run_result":
+                    status.set("La cola está vacía.")
+                    set_busy(False)
+                else:
+                    status.set(value)
+                    set_busy(False)
+            elif kind == "error":
+                status.set(value)
+                set_busy(False)
+            elif kind == "rejected":
+                run, message = value
+                render(run)
+                status.set(message)
+            else:
+                render(value)
+        poll_id = root.after(100, poll)
+
+    button = ttk.Button(controls, text="Ejecutar", command=lambda: submit(True))
+    button.pack(side="left", padx=(8, 0))
+    ttk.Button(controls, text="Añadir a cola", command=lambda: submit(False)).pack(side="left", padx=(8, 0))
+    process_button = ttk.Button(queue_bar, text="Procesar cola", command=launch_run)
+    process_button.pack(side="left")
+    cancel_pending = ttk.Button(queue_bar, text="Cancelar seleccionada", command=cancel_selected, state="disabled")
+    cancel_pending.pack(side="left", padx=(8, 0))
+    compare_button = ttk.Button(queue_bar, text="Comparar métricas", command=compare_selected, state="disabled")
+    compare_button.pack(side="left", padx=(8, 0))
+    table.bind("<<TreeviewSelect>>", queue_selection)
+    table.bind("<Double-1>", open_selected)
+    open_review_button = ttk.Button(review_bar, text="Abrir revisión…", command=open_review)
+    open_review_button.pack(side="left")
+    recover_button = ttk.Button(review_bar, text="Recuperar tarea…", command=start_recovery)
+    recover_button.pack(side="left", padx=(8, 0))
+    cancel_button = ttk.Button(review_bar, text="Cancelar tarea", command=cancel, state="disabled")
+    cancel_button.pack(side="left", padx=(8, 0))
+    apply_button = ttk.Button(review_bar, text="Aprobar y aplicar…", command=approve, state="disabled")
+    apply_button.pack(side="left", padx=(8, 0))
+    poll_id = root.after(100, poll)
+
+    def closing(event):
+        if event.widget is root:
+            root.after_cancel(poll_id)
+
+    def close_window():
+        nonlocal close_after_run
+        if not processing:
+            root.destroy()
+        elif messagebox.askyesno("Cerrar AHDH", "¿Detener el procesamiento y cerrar cuando termine?",
+                                 default="no", parent=root):
+            close_after_run = True
+            stop_processing.set()
+            cancel()
+
+    root.protocol("WM_DELETE_WINDOW", close_window)
+    root.bind("<Destroy>", closing)
+    root.mainloop()
+
+

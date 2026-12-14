@@ -1,0 +1,145 @@
+"""Read comparable timing and model usage from the task journal."""
+
+from collections import defaultdict
+import time
+
+from .lifecycle import TERMINAL
+
+
+RESULT_LABELS = {
+    "queued": "en cola", "running": "en curso", "cancel_requested": "cancelando",
+    "review": "en revisión", "applied": "aplicada", "verification_failed": "falló pruebas",
+    "planner_blocked": "plan bloqueado", "failed": "fallida", "cancelled": "cancelada",
+    "interrupted": "interrumpida", "stale": "Git cambió", "unknown": "sin estado",
+}
+
+
+def seconds(ns):
+    return round(ns / 1e9, 6)
+
+
+def observed_total(rows, field, calls):
+    values = [row[field] for row in rows if type(row.get(field)) is int]
+    if not calls:
+        return 0
+    return sum(values) if values else None
+
+
+def model_usage(calls, usage, timings, fields):
+    calls = max(calls, len(usage), len(timings))
+    reported = sum(type(row.get(fields[0])) is int and type(row.get(fields[1])) is int for row in usage)
+    elapsed = observed_total(timings, "elapsed_ns", calls)
+    return {
+        "calls": calls,
+        "requests_with_token_counts": reported,
+        "input_tokens": observed_total(usage, fields[0], calls),
+        "output_tokens": observed_total(usage, fields[1], calls),
+        "cached_input_tokens": observed_total(usage, fields[2], calls),
+        "seconds": seconds(elapsed) if elapsed is not None and len(timings) == calls else None,
+    }
+
+
+def elapsed(start, end):
+    return round(max(0, end - start), 6) if start is not None and end is not None else None
+
+
+def read_metrics(journal, run):
+    timeline = journal.timed_events(run)
+    if not timeline:
+        raise ValueError(f"No se encontró la ejecución {run}.")
+    events = defaultdict(list)
+    for event, stamp in timeline:
+        events[event["event"]].append((event, stamp))
+
+    def records(kind):
+        return [event for event, _ in events[kind]]
+
+    def first(kind):
+        return events[kind][0] if events[kind] else ({}, None)
+
+    queued, submitted = first("queued")
+    started, started_at = first("started")
+    _, dispatched_at = first("dispatched")
+    begin = dispatched_at if dispatched_at is not None else started_at
+    terminal, ended = next(((e, ts) for e, ts in timeline if e["event"] in TERMINAL), ({}, None))
+    now = time.time()
+    outcome = terminal.get("event") or (
+        "cancel_requested" if events["cancel_requested"] else
+        "running" if begin is not None else "queued" if submitted is not None else "unknown"
+    )
+    if events["applied"]:
+        outcome = "applied"
+    task = queued.get("task", {})
+    planner = task.get("planner", started.get("planner", "codex-plus" if events["plan"] else "local"))
+    plans = records("plan")
+    codex = model_usage(len(events["planning"]), [e.get("usage") or {} for e in plans if not e.get("reused")],
+                        records("planner_timing"), ("input_tokens", "output_tokens", "cached_input_tokens"))
+    codex["reused_plan"] = any(e.get("reused") is True for e in plans)
+    proposals = records("proposal")
+    editor = model_usage(len(events["editing"]), proposals, records("editor_timing"),
+                         ("prompt_tokens", "generated_tokens", "cached_prompt_tokens"))
+    server_ns = observed_total(proposals, "duration_ns", editor["calls"])
+    editor["server_seconds"] = seconds(server_ns) if server_ns is not None else None
+    tests = records("attempt_verification") or records("verified")
+    test_times = [e.get("elapsed_ns") for e in records("baseline") + tests]
+    test_elapsed = seconds(sum(test_times)) if test_times and all(type(ns) is int for ns in test_times) else None
+
+    return {
+        "id": run,
+        "mode": "hybrid" if planner == "codex-plus" else "local",
+        "model": task.get("model", started.get("model")),
+        "revision": queued.get("revision", started.get("revision")),
+        "result": outcome,
+        "timing": {
+            "queue_seconds": elapsed(submitted, begin if begin is not None else ended if ended is not None else now),
+            "execution_seconds": elapsed(begin, ended if ended is not None else now),
+            "verification_seconds": test_elapsed,
+        },
+        "codex": codex,
+        "mimo": editor,
+        "retries": max(0, editor["calls"] - 1),
+        "verification": {
+            "exit_code": tests[-1]["exit_code"] if tests else None,
+            "attempts": [{"number": e.get("attempt", 1), "exit_code": e["exit_code"],
+                          "seconds": seconds(e["elapsed_ns"]) if "elapsed_ns" in e else None} for e in tests],
+        },
+    }
+
+
+def format_metrics(items):
+    def table(labels, rows):
+        widths = [max(len(label), *(len(row[i]) for row in rows)) for i, label in enumerate(labels)]
+        return "\n".join("  ".join(value.ljust(widths[i]) for i, value in enumerate(row)).rstrip()
+                         for row in (labels, *rows))
+
+    def duration(value):
+        return "—" if value is None else f"{value:.2f}"
+
+    def count(value):
+        return "—" if value is None else str(value)
+
+    def usage(model):
+        partial = "*" if model["requests_with_token_counts"] < model["calls"] else ""
+        return f"{count(model['input_tokens'])}/{count(model['output_tokens'])}{partial}"
+
+    def mode(item):
+        return "híbrido" if item["mode"] == "hybrid" else "local"
+
+    if not items:
+        return "Selecciona una o más tareas para ver las métricas."
+    timing = [
+        (r["id"][:12], mode(r), duration(r["timing"]["queue_seconds"]),
+         duration(r["timing"]["execution_seconds"]), duration(r["codex"]["seconds"]),
+         duration(r["mimo"]["seconds"]), duration(r["timing"]["verification_seconds"]))
+        for r in items
+    ]
+    models = [
+        (r["id"][:12], usage(r["codex"]), usage(r["mimo"]), str(r["retries"]),
+         RESULT_LABELS.get(r["result"], r["result"]))
+        for r in items
+    ]
+    return ("Tiempos en segundos\n" + table(
+        ("Ejecución", "Modo", "Cola", "Total activo", "Codex", "MiMo", "Pruebas"), timing)
+        + "\n\nTokens de entrada/salida\n" + table(
+        ("Ejecución", "Codex (E/S)", "MiMo (E/S)", "Reintentos", "Resultado"), models)
+        + "\n\n— sin dato registrado · * conteo parcial")

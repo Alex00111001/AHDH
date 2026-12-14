@@ -1,0 +1,123 @@
+# Adaptive Hybrid Development Harness
+
+AHDH para Windows. La CLI y la interfaz de escritorio usan el mismo núcleo, historial SQLite y archivos de revisión. Requisitos actuales: Python 3.12 con Tk, Git y Ollama con MiMo 9B disponible localmente.
+
+## Ejecutar una tarea
+
+Ejecuta estos comandos desde la raíz de AHDH con Ollama activo en el puerto indicado por el manifiesto.
+
+```powershell
+py -3.12 -m ahdh run C:\ruta\tarea.json
+py -3.12 -m ahdh show ID_DE_EJECUCION
+py -3.12 -m ahdh gui
+```
+
+Ejemplo de manifiesto. La revisión de origen es el HEAD confirmado del repositorio. Usa `symbols` para resolver símbolos de Python o `files` para indicar rutas editables de forma explícita.
+
+```json
+{
+  "version": 1,
+  "repo": "C:/ruta/repositorio",
+  "objective": "Incluye 5000 céntimos en el umbral de envío gratuito.",
+  "symbols": ["shipping.shipping"],
+  "verify": ["py.exe", "-3.12", "-B", "verify.py"],
+  "model": "mimo-v2.6:9b",
+  "endpoint": "http://127.0.0.1:11434"
+}
+```
+
+Con `symbols`, los archivos que definen esos símbolos son editables. Con `files`, solo esas rutas son editables. Se pueden combinar para añadir contexto de otros símbolos. Si omites ambos campos, AHDH busca identificadores exactos del objetivo en las definiciones de Python y pide un nombre cualificado si hay ambigüedad.
+
+La resolución incorpora dependencias locales mediante imports estáticos de Python, incluidos imports relativos, paquetes con raíz `src/` y dependencias transitivas. Cada ruta se envía una vez. Los imports agregan contexto de solo lectura y cada archivo registra su procedencia junto con su hash. La GUI muestra esa información en **Contexto** y la CLI la devuelve con `show`. La selección usa un máximo de 16 000 bytes, 32 archivos de contexto y ocho editables. La lectura automática cubre archivos Python UTF-8 de hasta 12 000 bytes. Los imports dinámicos y otros lenguajes se pueden atender con rutas explícitas.
+
+Usa manifiestos y repositorios de confianza. AHDH ejecuta el verificador con los permisos del usuario, dentro de una copia de trabajo temporal. La copia aísla cambios de Git, pero por sí sola no confina el acceso de un ejecutable al equipo. El comando de verificación lo elige el usuario. La respuesta del modelo solo aporta texto de reemplazo en los archivos autorizados.
+
+La ejecución compara la verificación antes y después y registra estados, métricas y diff en `.ahdh`. `review` indica que la propuesta existe y pasó la comprobación. El parche queda pendiente hasta que apruebes su aplicación. AHDH comprueba la huella exacta, el commit Git de origen y los cambios locales en los archivos del parche antes de escribir.
+
+## Construcción por dependencias
+
+1. Núcleo de tareas, repositorio aislado, selección explícita, adaptador Ollama, verificación, historial, CLI y GUI.
+2. Selección Python por símbolos y dependencias con presupuesto. Quedan la política de proyectos, la caché incremental y otros analizadores de lenguajes.
+3. Enrutamiento local e híbrido, integración de Codex con sesión de ChatGPT, control de cuota y permisos de red, diagnósticos estructurados y reintentos.
+4. Revisión y aplicación explícita del parche con control de revisión. Incluye cancelación y recuperación de tareas. Incluye cola persistente y ejecución serial. Quedan las migraciones de estado, la distribución de escritorio y la validación integral.
+
+El repositorio de evaluación vive fuera del producto. La línea de base comparativa se mantiene como evidencia de la Fase 00. Consulta el [diseño de referencia](docs/arquitectura.md).
+
+
+
+## Usar Codex Plus como planificador
+
+Agrega `"planner": "codex-plus"` al manifiesto y conserva `"model": "mimo-v2.6:9b"`. Omite `planner` o usa `"planner": "local"` para mantener todo el trabajo en el equipo.
+
+El modo híbrido envía a Codex el objetivo y las rutas relativas seleccionadas con el motivo de inclusión y el permiso de edición. Revisa esos campos antes de activar el modo para un proyecto. Los archivos fuente se incluyen una sola vez en la petición local a MiMo, junto con la instrucción devuelta por Codex. Los archivos de dependencia mantienen el permiso de solo lectura. En la GUI el resultado aparece en **Plan** y en la CLI se consulta con `show`.
+
+AHDH reutiliza el inicio de sesión de Codex CLI con ChatGPT Plus. Verifica el tipo de cuenta, las ventanas de cuota y la ausencia de créditos de pago antes de cada plan. Si alguna comprobación falla, el trabajo queda en `planner_blocked`. La integración no realiza compras, no inicia una sesión de API y no cambia tu configuración habitual de Codex. La planificación se ejecuta en una carpeta temporal con las herramientas de ejecución y búsqueda deshabilitadas.
+
+## Revisar y aplicar un parche
+
+En la terminal, usa el identificador de una ejecución con estado `review`.
+
+```powershell
+py -3.12 -m ahdh review ID_DE_EJECUCION
+py -3.12 -m ahdh apply ID_DE_EJECUCION --approve-sha256 HUELLA_MOSTRADA_POR_REVIEW
+```
+
+En la GUI, revisa **Cambios para revisar** y elige **Aprobar y aplicar…**.
+Para recuperar otra ejecución, usa **Abrir revisión…** e introduce su identificador.
+La confirmación muestra el repositorio, el commit Git y la huella del parche.
+
+La aplicación modifica el directorio de trabajo. El índice y el historial de Git se conservan.
+Si HEAD cambió, si el parche fue alterado o si los archivos afectados tienen cambios locales,
+AHDH rechaza la aplicación y guarda el motivo en el historial.
+
+
+## Cancelar y recuperar tareas
+
+La CLI muestra el identificador de ejecución al comenzar. Pulsa Ctrl+C en esa terminal o cancela por identificador desde otra terminal. En la GUI, usa **Cancelar tarea**.
+
+```powershell
+py -3.12 -m ahdh cancel ID_DE_EJECUCION
+py -3.12 -m ahdh recover ID_DE_EJECUCION
+```
+
+La cancelación detiene el trabajador de AHDH y los procesos que lanzó en Windows. El servidor de Ollama es un servicio externo y conserva su propio ciclo de vida. La copia temporal Git se limpia y un parche generado antes de cancelar queda fuera del flujo de aprobación.
+
+**Recuperar tarea…** en la GUI y `recover` en la CLI crean una nueva ejecución con el manifiesto guardado, ligada a la revisión original y a su historial. Si el directorio de trabajo ya apunta a otro commit, crea una tarea nueva. Se vuelven a ejecutar la copia y la verificación. Si ya hay un plan de Codex y la selección de contexto coincide, la recuperación reutiliza ese plan. El nuevo parche requiere su propia aprobación.
+
+Windows puede enviar un alias de ejecución a un proceso intermediario ajeno a la tarea.
+AHDH resuelve `py.exe -3.x` mediante el registro a un Python instalado cuando `py.exe` es un alias.
+Para otros alias, especifica el ejecutable nativo del verificador en el manifiesto.
+
+
+## Cola de tareas
+
+```powershell
+py -3.12 -m ahdh enqueue C:uta	area.json
+py -3.12 -m ahdh queue
+py -3.12 -m ahdh work
+```
+
+`enqueue` guarda la tarea sin iniciar un proceso. `work` procesa las tareas pendientes en orden de llegada y termina al vaciarse la cola. `run` añade su manifiesto a la misma cola y espera el resultado de esa tarea. Conserva el mismo `--state-dir` para compartir la cola y el historial entre la CLI y la GUI.
+
+En la GUI, **Añadir a cola** guarda el manifiesto. En la pestaña **Cola**, **Procesar cola** inicia el procesamiento, **Cancelar seleccionada** cancela la tarea elegida y el doble clic abre su revisión. **Ejecutar** añade el manifiesto y espera su resultado respetando el orden de la cola.
+
+Un bloqueo compartido por los procesos de AHDH de la misma sesión de Windows permite ejecutar una tarea cada vez, incluso si hay dos trabajadores abiertos. Cada tarea guarda el HEAD del envío y edita una copia Git independiente. Si HEAD cambia antes de que le toque el turno, la tarea queda obsoleta. Las propuestas aprobadas se siguen aplicando por separado, con comprobación del commit y de los cambios locales afectados.
+
+## Reintentos de verificación
+
+El manifiesto admite `"max_attempts": 2` por defecto. El valor cuenta el primer intento y puede ir de 1 a 4. Con 1 se desactiva el reintento.
+
+Si el comando de verificación termina con error, MiMo recibe la versión candidata de cada archivo una sola vez, la instrucción original y el último diagnóstico de pruebas (hasta 3000 bytes). Se conserva el plan ya obtenido de Codex. Las dependencias siguen siendo de solo lectura y cada intento se comprueba en un directorio de trabajo limpio y aislado.
+
+En la GUI, **Verificación** muestra los intentos y la salida de pruebas. En la CLI, `show ID` muestra los eventos `attempt_verification`. Al agotarse el límite, el estado es `verification_failed` y el último parche queda disponible para diagnóstico sin opción de aprobarlo. Si pasa, el parche queda pendiente de la aprobación habitual.
+
+## Métricas por tarea
+
+```powershell
+py -3.12 -m ahdh metrics ID_LOCAL ID_HIBRIDO
+py -3.12 -m ahdh metrics --json ID_LOCAL ID_HIBRIDO
+```
+
+En la GUI, **Métricas** muestra los datos de la revisión abierta. Para comparar, selecciona varias tareas en **Cola** y pulsa **Comparar métricas**.
+
+El tiempo de cola va desde el envío hasta que se despacha la tarea. El tiempo activo incluye la preparación, los modelos, la verificación y la limpieza. También se muestran los tiempos de Codex, MiMo y pruebas por separado. Los tokens son los conteos de entrada y salida reportados por cada modelo. El JSON presenta el detalle por etapa, incluidas las lecturas de caché cuando el modelo las devuelve y el resultado de cada intento de verificación. Si una ejecución antigua carece de una medición, se muestra sin dato. Un plan recuperado no suma otra llamada ni tokens de Codex.

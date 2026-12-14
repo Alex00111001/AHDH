@@ -1,0 +1,103 @@
+"""Run AHDH from a terminal or open its native desktop interface."""
+
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+from .core import Journal, Task
+from .metrics import format_metrics, read_metrics
+from .lifecycle import last_status, prepare, recover, request_cancel, wait_cancel
+from .scheduler import process_queue, tasks
+from .review import ReviewError, apply_review, load_review
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="ahdh")
+    parser.add_argument("--state-dir", type=Path, default=Path(__file__).resolve().parents[1] / ".ahdh")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("gui", help="Abrir la interfaz de escritorio")
+    run = commands.add_parser("run", help="Preparar, verificar y guardar una propuesta de edición")
+    run.add_argument("manifest", type=Path)
+    show = commands.add_parser("show", help="Consultar el historial y el resultado de una ejecución")
+    show.add_argument("id")
+    review = commands.add_parser("review", help="Mostrar el parche verificado y su huella SHA-256")
+    review.add_argument("id")
+    apply = commands.add_parser("apply", help="Aplicar un parche previamente revisado")
+    apply.add_argument("id")
+    apply.add_argument("--approve-sha256", required=True, help="Huella exacta del parche aprobado")
+    cancel = commands.add_parser("cancel", help="Cancelar una tarea activa y esperar su finalización")
+    cancel.add_argument("id")
+    recovery = commands.add_parser("recover", help="Recuperar una tarea cancelada o interrumpida")
+    recovery.add_argument("id")
+    enqueue = commands.add_parser("enqueue", help="Añadir un manifiesto a la cola persistente")
+    enqueue.add_argument("manifest", type=Path)
+    commands.add_parser("queue", help="Mostrar la cola y el estado de cada tarea")
+    commands.add_parser("work", help="Procesar la cola en orden de llegada")
+    metrics = commands.add_parser("metrics", help="Comparar tiempos y uso de modelos de una o más tareas")
+    metrics.add_argument("ids", nargs="+")
+    metrics.add_argument("--json", action="store_true", help="Emitir las métricas como JSON")
+    args = parser.parse_args()
+    journal = Journal(args.state_dir.resolve())
+    if args.command == "gui":
+        from .gui import launch
+        launch(journal)
+        return 0
+    if args.command in ("review", "apply"):
+        try:
+            if args.command == "review":
+                patch = load_review(journal, args.id)
+                print(f"Repositorio: {patch.repo}\nRevisión: {patch.revision}\nSHA-256: {patch.sha256}\n")
+                print(patch.patch.decode("utf-8", errors="replace"), end="")
+            else:
+                files = apply_review(journal, args.id, args.approve_sha256)
+                print(json.dumps({"id": args.id, "status": "applied", "files": files}))
+        except (OSError, ReviewError) as error:
+            print(error, file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "show":
+        events = journal.events(args.id)
+        if not events:
+            print("No se encontró esa ejecución.", file=sys.stderr)
+            return 1
+        print(json.dumps(events, indent=2, ensure_ascii=False))
+        return 0
+    try:
+        if args.command == "metrics":
+            measures = [read_metrics(journal, run) for run in dict.fromkeys(args.ids)]
+            print(json.dumps(measures, indent=2, ensure_ascii=False) if args.json else format_metrics(measures))
+            return 0
+        if args.command == "queue":
+            print(json.dumps(tasks(journal), indent=2, ensure_ascii=False))
+            return 0
+        if args.command == "work":
+            completed = process_queue(journal, notify=lambda run, event: print(
+                f"{run} · {event}", file=sys.stderr, flush=True))
+            print(json.dumps(completed))
+            return int(any(item["status"] not in {"review", "cancelled"} for item in completed))
+        if args.command == "cancel":
+            request_cancel(journal, args.id)
+            status = wait_cancel(journal, args.id)
+            print(json.dumps({"id": args.id, "status": status}))
+            return 0 if status == "cancelled" else 1
+        if args.command == "recover":
+            run_id = recover(journal, args.id)
+        else:
+            run_id = prepare(Task.load(args.manifest.resolve()), journal)
+        print(f"Ejecución: {run_id}", file=sys.stderr, flush=True)
+        if args.command == "enqueue":
+            print(json.dumps({"id": run_id, "status": "queued"}))
+            return 0
+        process_queue(journal, until=run_id)
+        status = last_status(journal.events(run_id)) or wait_cancel(journal, run_id)
+    except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
+        print(error, file=sys.stderr)
+        return 2
+    print(json.dumps({"id": run_id, "status": status}))
+    return 0 if status == "review" else 130 if status == "cancelled" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

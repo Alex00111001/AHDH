@@ -1,0 +1,255 @@
+"""Schedule, cancel and recover journaled jobs from either interface."""
+
+from contextlib import closing, contextmanager
+from dataclasses import asdict
+import json
+import msvcrt
+import os
+from pathlib import Path
+import shutil
+import sqlite3
+import stat
+import subprocess
+import sys
+import time
+import uuid
+
+from .core import Task, execute
+from .process_tree import ProcessTree
+from .repository import git
+from .review import RUN_ID
+
+TERMINAL = {"review", "verification_failed", "planner_blocked", "failed", "cancelled", "interrupted", "stale"}
+
+
+class RunBusy(ValueError):
+    """Another process holds the task ownership lease."""
+
+
+def revision_at(repo):
+    return git(repo, "rev-parse", "--verify", "HEAD^{commit}").stdout.decode().strip()
+
+
+def snapshot(task):
+    return {**asdict(task), "repo": str(task.repo)}
+
+
+def prepare(task, journal, previous=None):
+    revision = revision_at(task.repo)
+    if previous and revision != previous["revision"]:
+        raise ValueError("La revisión Git cambió. Crea una tarea nueva para el HEAD actual.")
+    run = uuid.uuid4().hex
+    journal.record(run, "queued", task=snapshot(task), revision=revision,
+                   recovered_from=previous["run"] if previous else None)
+    return run
+
+
+def last_status(events):
+    return next((e["event"] for e in reversed(events) if e["event"] in TERMINAL), None)
+
+
+def queued_event(events):
+    return next((e for e in events if e["event"] == "queued"), None)
+
+
+@contextmanager
+def ownership(journal, run):
+    if not RUN_ID.fullmatch(run):
+        raise ValueError("El identificador de ejecución no es válido.")
+    directory = journal.root / "locks"
+    directory.mkdir(exist_ok=True)
+    with (directory / f"{run}.lock").open("a+b") as lock:
+        lock.seek(0)
+        try:
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            yield False
+        else:
+            try:
+                yield True
+            finally:
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+
+
+def scratch_path(journal, run):
+    if not RUN_ID.fullmatch(run):
+        raise ValueError("El identificador de ejecución no es válido.")
+    scratch = journal.root.resolve() / "scratch" / run
+    if scratch.resolve() != scratch:
+        raise ValueError("La copia temporal está fuera del directorio de AHDH.")
+    return scratch
+
+
+def cleanup(journal, run):
+    scratch = scratch_path(journal, run)
+    def remove_read_only(function, path, error):
+        target = Path(path)
+        if (not isinstance(error, PermissionError) or target.is_symlink()
+                or not target.resolve().is_relative_to(scratch.resolve())):
+            raise error
+        os.chmod(target, stat.S_IWRITE)
+        function(path)
+
+    for attempt in range(10):
+        try:
+            shutil.rmtree(scratch, onexc=remove_read_only)
+            return
+        except FileNotFoundError:
+            if not scratch.exists():
+                return
+            raise
+        except OSError:
+            if attempt == 9:
+                raise
+            time.sleep(0.1)
+
+
+def change_status(journal, run, finish=None):
+    # Serialize cancellation and terminal publication so a late cancel cannot invalidate a finished review.
+    with closing(sqlite3.connect(journal.database)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        seen = {row[0] for row in db.execute("SELECT event FROM events WHERE run = ?", (run,))}
+        if "queued" not in seen:
+            raise ValueError("La ejecución no existe o es anterior al control de tareas.")
+        terminal = seen & TERMINAL
+        if terminal:
+            if finish:
+                return next(iter(terminal))
+            raise ValueError("La ejecución ya terminó.")
+        if finish:
+            status, details = finish
+            if "cancel_requested" in seen and status != "cleanup_failed":
+                status, details = "cancelled", {}
+            elif status == "cleanup_failed":
+                status = "interrupted"
+            db.execute("INSERT INTO events (run, stamp, event, data) VALUES (?, ?, ?, ?)",
+                       (run, time.time(), status, json.dumps(details, ensure_ascii=False)))
+            return status
+        if "cancel_requested" not in seen:
+            db.execute("INSERT INTO events (run, stamp, event, data) VALUES (?, ?, 'cancel_requested', '{}')",
+                       (run, time.time()))
+        return "cancel_requested"
+
+
+def request_cancel(journal, run):
+    return change_status(journal, run)
+
+
+def wait_cancel(journal, run):
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+        status = last_status(journal.events(run))
+        if status:
+            return status
+        with ownership(journal, run) as acquired:
+            if acquired:
+                return finish_run(journal, run, "interrupted", {})
+        time.sleep(0.1)
+    raise TimeoutError("La cancelación está solicitada. Consulta el estado con show.")
+
+
+def recover(journal, run):
+    with ownership(journal, run) as acquired:
+        if not acquired:
+            raise ValueError("La ejecución sigue activa. Cancélala antes de recuperarla.")
+        events = journal.events(run)
+        original = queued_event(events)
+        if not original:
+            raise ValueError("La ejecución no dispone de datos de recuperación.")
+        status = last_status(events)
+        if status == "review":
+            raise ValueError("La ejecución ya tiene una revisión terminada.")
+        if status is None:
+            finish_run(journal, run, "interrupted", {})
+        cleanup(journal, run)
+        params = dict(original["task"])
+        params["repo"] = Path(params["repo"])
+        return prepare(Task(**params), journal, previous={"run": run, "revision": original["revision"]})
+
+
+def finish_run(journal, run, status, details):
+    try:
+        cleanup(journal, run)
+    except OSError as error:
+        return change_status(journal, run, ("cleanup_failed", {"error": str(error)}))
+    return change_status(journal, run, (status, details))
+
+
+def run_job(journal, run, notify=lambda event: None, interrupt=None):
+    with ownership(journal, run) as acquired:
+        if not acquired:
+            raise RunBusy("La ejecución ya está activa.")
+        events = journal.events(run)
+        if last_status(events):
+            return last_status(events)
+        if any(e["event"] == "cancel_requested" for e in events):
+            return finish_run(journal, run, "interrupted", {})
+        queued = queued_event(events)
+        try:
+            current_revision = revision_at(Path(queued["task"]["repo"]))
+        except (OSError, subprocess.SubprocessError) as error:
+            return finish_run(journal, run, "failed", {"error": str(error)})
+        if current_revision != queued["revision"]:
+            return finish_run(journal, run, "stale", {
+                "error": "La revisión Git cambió mientras la tarea esperaba.",
+                "expected": queued["revision"], "actual": current_revision})
+        journal.record(run, "dispatched")
+        notify("dispatched")
+        scratch = scratch_path(journal, run)
+        scratch.mkdir(parents=True)
+        env = dict(os.environ, TEMP=str(scratch), TMP=str(scratch), TMPDIR=str(scratch))
+        product = Path(__file__).resolve().parents[1]
+        command = [sys.executable, "-m", "ahdh.worker", str(journal.root), run]
+        failure = {}
+        try:
+            with ProcessTree() as tree, (scratch / "worker.log").open("wb") as log:
+                with subprocess.Popen(command, cwd=product, env=env, stdin=subprocess.PIPE, stdout=log,
+                                      stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW) as child:
+                    try:
+                        tree.add(child.pid)
+                        # The trusted worker never starts until Windows owns its entire process tree.
+                        child.stdin.write(b"start\n")
+                        child.stdin.flush()
+                        child.stdin.close()
+                        cursor = len(events)
+                        while child.poll() is None:
+                            try:
+                                current = journal.events(run)
+                                for event in current[cursor:]:
+                                    notify(event["event"])
+                                cursor = len(current)
+                                if any(e["event"] == "cancel_requested" for e in current):
+                                    break
+                                time.sleep(0.1)
+                            except KeyboardInterrupt:
+                                if interrupt:
+                                    interrupt()
+                                else:
+                                    request_cancel(journal, run)
+                    finally:
+                        if not child.stdin.closed:
+                            child.stdin.close()
+                        tree.stop()
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            failure = {"error": str(error)}
+        result = next((e for e in reversed(journal.events(run)) if e["event"] == "worker_result"), None)
+        if result is not None and not failure:
+            details = {key: value for key, value in result.items() if key not in ("event", "status")}
+            return finish_run(journal, run, result["status"], details)
+        if not failure:
+            log_path = scratch / "worker.log"
+            log_tail = log_path.read_bytes()[-2000:].decode("utf-8", "replace") if log_path.is_file() else ""
+            failure = {"error": log_tail or "El proceso terminó antes de publicar un resultado."}
+        return finish_run(journal, run, "interrupted", failure)
+
+
+def execute_queued(journal, run):
+    original = queued_event(journal.events(run))
+    parameters = dict(original["task"])
+    parameters["repo"] = Path(parameters["repo"])
+    task = Task(**parameters)
+    parent = journal.events(original["recovered_from"]) if original["recovered_from"] else []
+    return execute(task, journal, run=run, revision=original["revision"],
+                   scratch=scratch_path(journal, run), previous=parent)
+
