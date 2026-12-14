@@ -63,6 +63,31 @@ class ProjectsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no existe"):
             self.task(verification_profile="full")
 
+    def test_routes_verification_by_editable_path_and_keeps_default_for_unmatched(self):
+        from ahdh.lifecycle import prepare
+
+        repo = self.root / "repo"
+        (repo / "src").mkdir()
+        (repo / "src/fee.py").write_text("def calculate(): return 10\n", encoding="utf-8")
+        (repo / "other.py").write_text("OTHER = 1\n", encoding="utf-8")
+        git(repo, "add", ".")
+        git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+            "commit", "-qm", "Source")
+        command = ["py.exe", "verify_fee.py"]
+        self.registry.save({
+            **self.profile, "verification_profiles": {"fee": [command]},
+            "verification_paths": {"fee": ["src"]},
+        }, self.root)
+        journal = Journal(self.root / "state")
+        scoped = prepare(self.task(symbols=["calculate"]), journal)
+        event = journal.events(scoped)[0]
+        self.assertEqual(event["task"]["verify"], command)
+        self.assertEqual(event["verification"]["profiles"], {"fee": ["src/fee.py"]})
+        mixed = prepare(self.task(files=["src/fee.py", "other.py"]), journal)
+        event = journal.events(mixed)[0]
+        self.assertTrue(event["verification"]["default_included"])
+        self.assertEqual(event["task"]["verify_additional"], [command])
+
     def test_auto_escalates_only_after_matching_local_failure_and_consent(self):
         from ahdh.lifecycle import prepare, recover
 

@@ -172,3 +172,5 @@ En el JSON del proyecto, `verify` es el comando predeterminado. Añade `verifica
 ```
 
 En el manifiesto añade `"project": "envios"` y `"verification_profile": "contratos"`. La CLI y la GUI leen el mismo manifiesto. La cola fija los comandos al recibir la tarea. AHDH los ejecuta en el orden declarado y detiene la secuencia de ese intento tras el primer fallo.
+
+Para seleccionar los controles automáticamente, añade al proyecto `"verification_paths": {"contratos": ["src/envios", "src/tarifa.py"]}`. Una ruta puede identificar un archivo o un prefijo de directorio. AHDH usa los archivos editables de la revisión encolada, incluidos los resueltos por símbolo. Combina los perfiles coincidentes, deduplica los comandos idénticos y conserva el comando por defecto cuando algún archivo editable queda sin regla. Una elección explícita mediante `verification_profile` tiene prioridad.

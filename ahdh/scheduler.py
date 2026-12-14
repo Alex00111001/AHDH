@@ -36,7 +36,8 @@ def tasks(journal):
             task = details["task"]
             jobs.append({"id": run, "status": "running" if status == "dispatched" else status,
                          "repo": task["repo"], "objective": task["objective"], "revision": details["revision"],
-                         "routing": details.get("routing"), "recovered_from": details.get("recovered_from")})
+                         "routing": details.get("routing"), "verification": details.get("verification"),
+                         "recovered_from": details.get("recovered_from")})
         return jobs
 
 

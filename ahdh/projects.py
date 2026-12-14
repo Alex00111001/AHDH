@@ -8,10 +8,10 @@ import re
 import sqlite3
 
 from .core import Task, validation_command
-from .repository import git
+from .repository import git, validate_path
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,47}")
-PROFILE_FIELDS = {"name", "repo", "verify", "model", "endpoint", "planner", "max_attempts", "allow_cloud", "verification_profiles"}
+PROFILE_FIELDS = {"name", "repo", "verify", "model", "endpoint", "planner", "max_attempts", "allow_cloud", "verification_profiles", "verification_paths"}
 TASK_FIELDS = {"version", "project", "objective", "files", "symbols", "semantic_scope", "verification_profile"}
 
 
@@ -58,13 +58,23 @@ class Projects:
                 raise ValueError("Cada perfil de verificación requiere un nombre y entre uno y ocho comandos.")
             for command in commands:
                 validation_command(command)
+        paths = data.get("verification_paths", {})
+        if not isinstance(paths, dict) or paths.keys() - suites.keys():
+            raise ValueError("verification_paths solo puede referirse a perfiles de verificación guardados.")
+        for prefixes in paths.values():
+            if not isinstance(prefixes, list) or not 1 <= len(prefixes) <= 32:
+                raise ValueError("Cada regla requiere entre una y 32 rutas.")
+            for prefix in prefixes:
+                if not isinstance(prefix, str):
+                    raise ValueError("Las rutas de verificación deben ser texto.")
+                validate_path(prefix)
         root = Path(git(task.repo, "rev-parse", "--show-toplevel").stdout.decode("utf-8").strip()).resolve()
         if root != task.repo:
             raise ValueError("Selecciona la raíz del repositorio Git.")
         git(root, "rev-parse", "--verify", "HEAD^{commit}")
         profile = {"name": name, "repo": str(root), "verify": list(task.verify), "model": task.model,
                    "endpoint": task.endpoint, "planner": planner, "max_attempts": task.max_attempts,
-                   "allow_cloud": allow_cloud, "verification_profiles": suites}
+                   "allow_cloud": allow_cloud, "verification_profiles": suites, "verification_paths": paths}
         statement = "INSERT INTO projects (name, settings) VALUES (?, ?)"
         if replace:
             statement += " ON CONFLICT(name) DO UPDATE SET settings=excluded.settings"
@@ -90,9 +100,13 @@ class Projects:
                     raise ValueError("El perfil de verificación seleccionado no existe.")
                 commands = profile["verification_profiles"][selected]
                 task["verify"], task["verify_additional"] = commands[0], commands[1:]
-            if profile["planner"] == "auto":
-                resolved = Task.from_data({**task, "planner": "local"}, manifest.parent)
-                return replace(resolved, auto_cloud=profile["allow_cloud"])
-        elif "verification_profile" in task:
+            resolved = Task.from_data({**task, "planner": "local"} if profile["planner"] == "auto"
+                                      else task, manifest.parent)
+            policy = None
+            if selected is None and profile.get("verification_paths"):
+                policy = {"paths": profile["verification_paths"], "profiles": profile["verification_profiles"]}
+            return replace(resolved, verification_policy=policy,
+                           auto_cloud=profile["allow_cloud"] if profile["planner"] == "auto" else None)
+        if "verification_profile" in task:
             raise ValueError("Selecciona un proyecto para usar un perfil de verificación.")
         return Task.from_data(task, manifest.parent)

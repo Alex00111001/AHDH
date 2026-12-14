@@ -49,6 +49,7 @@ class Task:
     auto_cloud: bool | None = None
     semantic_scope: str | None = None
     verify_additional: tuple[tuple[str, ...], ...] = ()
+    verification_policy: dict | None = None
 
     @classmethod
     def load(cls, manifest):

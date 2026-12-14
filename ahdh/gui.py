@@ -126,6 +126,12 @@ def launch(journal):
             if entry["event"] == "verification_check":
                 stage = f"Intento {entry['attempt']}" if entry["attempt"] else "Base"
                 details.append(f"{stage} | Control {entry['number']} | Salida {entry['exit_code']}")
+        selection = next((e.get("verification") for e in events if e["event"] == "queued"), None)
+        if selection:
+            names = list(selection["profiles"])
+            if selection["default_included"]:
+                names.append("predeterminado")
+            details.insert(0, "Verificación seleccionada por ruta: " + ", ".join(names))
         fill(checks_view, "\n\n".join(details))
         fill(patch_view, "")
         fill(metrics_view, format_metrics([read_metrics(journal, run)]))

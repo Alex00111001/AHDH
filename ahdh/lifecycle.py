@@ -1,7 +1,7 @@
 """Schedule, cancel and recover journaled jobs from either interface."""
 
 from contextlib import closing, contextmanager
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import json
 import msvcrt
 import os
@@ -14,6 +14,7 @@ import sys
 import time
 import uuid
 
+from .context import select_context
 from .core import Task, execute
 from .process_tree import ProcessTree
 from .repository import git
@@ -35,16 +36,43 @@ def snapshot(task):
     return {**asdict(task), "repo": str(task.repo)}
 
 
+def resolve_verification(task, journal, revision):
+    policy = task.verification_policy
+    if not policy:
+        return task, None
+    context = select_context(task.repo, revision, task.files, task.symbols, task.objective,
+                             database=journal.root / "context-index.sqlite")
+    matches = {
+        name: [path for path in context.editable if any(
+            path == prefix or path.startswith(prefix + "/") for prefix in prefixes)]
+        for name, prefixes in policy["paths"].items()
+    }
+    selected = {name: paths for name, paths in matches.items() if paths}
+    covered = {path for paths in selected.values() for path in paths}
+    fallback = not selected or any(path not in covered for path in context.editable)
+    commands = [task.verify, *task.verify_additional] if fallback else []
+    commands.extend(tuple(command) for name in selected for command in policy["profiles"][name])
+    commands = list(dict.fromkeys(commands))
+    if len(commands) > 8:
+        raise ValueError("Las reglas aplicables superan ocho comandos de verificación distintos.")
+    return replace(task, verify=commands[0], verify_additional=tuple(commands[1:]),
+                   verification_policy=None), {
+        "profiles": selected, "default_included": fallback, "editable": list(context.editable),
+    }
+
+
 def prepare(task, journal, previous=None):
     revision = revision_at(task.repo)
     if previous and revision != previous["revision"]:
         raise ValueError("La revisión Git cambió. Crea una tarea nueva para el HEAD actual.")
     if previous:
         routing = previous.get("routing")
+        verification = previous.get("verification")
     else:
+        task, verification = resolve_verification(task, journal, revision)
         task, routing = choose_route(task, journal, revision)
     run = uuid.uuid4().hex
-    journal.record(run, "queued", task=snapshot(task), revision=revision, routing=routing,
+    journal.record(run, "queued", task=snapshot(task), revision=revision, routing=routing, verification=verification,
                    recovered_from=previous["run"] if previous else None)
     return run
 
@@ -171,7 +199,7 @@ def recover(journal, run):
         params = dict(original["task"])
         params["repo"] = Path(params["repo"])
         return prepare(Task(**params), journal, previous={"run": run, "revision": original["revision"],
-                                                               "routing": original.get("routing")})
+                                                               "routing": original.get("routing"), "verification": original.get("verification")})
 
 
 def finish_run(journal, run, status, details):
