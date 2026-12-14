@@ -111,11 +111,19 @@ def read_metrics(journal, run):
     task = queued.get("task", {})
     planner = task.get("planner", started.get("planner", "codex-plus" if events["plan"] else "local"))
     plans = records("plan")
-    codex = model_usage(len(events["planning"]), [e.get("usage") or {} for e in plans if not e.get("reused")],
-                        records("planner_timing"), ("input_tokens", "output_tokens", "cached_input_tokens"))
-    codex["reused_plan"] = any(e.get("reused") is True for e in plans)
     proposals = records("proposal")
-    editor = model_usage(len(events["editing"]), proposals, records("editor_timing"),
+    cloud_proposals = [e for e in proposals if e.get("provider") == "codex-plus"]
+    cloud_attempts = sum(e.get("provider") == "codex-plus" for e in records("editing"))
+    editor_timings = records("editor_timing")
+    codex = model_usage(len(events["planning"]) + cloud_attempts,
+                        [e.get("usage") or {} for e in plans if not e.get("reused")]
+                        + [e.get("usage") or {} for e in cloud_proposals],
+                        records("planner_timing") + [e for e in editor_timings if e.get("provider") == "codex-plus"],
+                        ("input_tokens", "output_tokens", "cached_input_tokens"))
+    codex["reused_plan"] = any(e.get("reused") is True for e in plans)
+    proposals = [e for e in proposals if e.get("provider") != "codex-plus"]
+    editor = model_usage(len(events["editing"]) - cloud_attempts, proposals,
+                         [e for e in editor_timings if e.get("provider") != "codex-plus"],
                          ("prompt_tokens", "generated_tokens", "cached_prompt_tokens"))
     server_ns = observed_total(proposals, "duration_ns", editor["calls"])
     editor["server_seconds"] = seconds(server_ns) if server_ns is not None else None
@@ -127,10 +135,11 @@ def read_metrics(journal, run):
 
     resources, _ = first("process_resources")
     resident_samples = records("model_residency")
+    cloud_only = task.get("editor") == "codex-plus" or bool(cloud_attempts)
     return {
         "id": run,
-        "mode": "hybrid" if planner == "codex-plus" else "local",
-        "model": task.get("model", started.get("model")),
+        "mode": "cloud" if cloud_only else "hybrid" if planner == "codex-plus" else "local",
+        "model": "codex-plus" if cloud_only else task.get("model", started.get("model")),
         "revision": queued.get("revision", started.get("revision")),
         "result": outcome,
         "timing": {
@@ -147,7 +156,7 @@ def read_metrics(journal, run):
             "model_resident_vram_bytes": max((row["vram_bytes"] for row in resident_samples), default=None),
             "model_resident_vram_samples": len(resident_samples),
         },
-        "retries": max(0, editor["calls"] - 1),
+        "retries": max(0, editor["calls"] + cloud_attempts - 1),
         "verification": {
             "exit_code": tests[-1]["exit_code"] if tests else None,
             "attempts": [{"number": e.get("attempt", 1), "exit_code": e["exit_code"],
@@ -176,7 +185,7 @@ def format_metrics(items):
         return f"{count(model['input_tokens'])}/{count(model['output_tokens'])}{partial}"
 
     def mode(item):
-        return "híbrido" if item["mode"] == "hybrid" else "local"
+        return {"hybrid": "híbrido", "cloud": "cloud", "local": "local"}[item["mode"]]
 
     if not items:
         return "Selecciona una o más tareas para ver las métricas."

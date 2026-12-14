@@ -176,3 +176,7 @@ En el manifiesto añade `"project": "envios"` y `"verification_profile": "contra
 Para seleccionar los controles automáticamente, añade al proyecto `"verification_paths": {"contratos": ["src/envios", "src/tarifa.py"]}`. Una ruta puede identificar un archivo o un prefijo de directorio. AHDH usa los archivos editables de la revisión encolada, incluidos los resueltos por símbolo. Combina los perfiles coincidentes, deduplica los comandos idénticos y conserva el comando por defecto cuando algún archivo editable queda sin regla. Una elección explícita mediante `verification_profile` tiene prioridad.
 
 Las reglas de verificación también se aplican a los módulos Python que consumen los archivos editables mediante imports estáticos directos o transitivos de la revisión fijada. El diario enumera los consumidores que motivaron la decisión. Si queda un archivo editable o consumidor sin regla, los controles elegidos se complementan con la verificación predeterminada.
+
+### Edición exclusivamente cloud
+
+Con `"editor": "codex-plus"` y `"allow_cloud_source": true` puedes autorizar el envío del contexto de código seleccionado al CLI oficial de Codex. Estas opciones se configuran en el manifiesto directo o en el perfil guardado del proyecto. Usa `"planner": "local"` y omite `semantic_scope` en este modo. AHDH comprueba la sesión Plus, el cupo incluido y la ausencia de créditos de pago antes de cada llamada. La verificación, el parche y la aprobación se gestionan en el equipo local; la columna Codex registra el consumo de edición.

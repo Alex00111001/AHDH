@@ -48,6 +48,15 @@ class ProjectsTests(unittest.TestCase):
                            self.root, replace=True)
         self.assertEqual(self.task().planner, "codex-plus")
 
+    def test_cloud_editor_requires_explicit_source_consent(self):
+        settings = {**self.profile, "editor": "codex-plus"}
+        with self.assertRaisesRegex(ValueError, "allow_cloud_source"):
+            self.registry.save(settings, self.root)
+        self.registry.save({**settings, "allow_cloud_source": True}, self.root)
+        self.assertEqual(self.task().editor, "codex-plus")
+        with self.assertRaisesRegex(ValueError, "allow_cloud_source"):
+            self.task(semantic_scope=".")
+
     def test_selects_named_verification_and_pins_order(self):
         from ahdh.lifecycle import prepare
 

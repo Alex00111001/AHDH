@@ -11,7 +11,7 @@ from .core import Task, validation_command
 from .repository import git, validate_path
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,47}")
-PROFILE_FIELDS = {"name", "repo", "verify", "model", "endpoint", "planner", "max_attempts", "allow_cloud", "verification_profiles", "verification_paths"}
+PROFILE_FIELDS = {"name", "repo", "verify", "model", "endpoint", "planner", "max_attempts", "allow_cloud", "verification_profiles", "verification_paths", "editor", "allow_cloud_source"}
 TASK_FIELDS = {"version", "project", "objective", "files", "symbols", "semantic_scope", "verification_profile"}
 
 
@@ -48,6 +48,8 @@ class Projects:
         planner = data.get("planner", "local")
         task = Task.from_data({**data, "planner": "local" if planner == "auto" else planner,
                                "version": 1, "objective": "Validate project settings"}, base)
+        if task.editor == "codex-plus" and planner == "auto":
+            raise ValueError("Un perfil de edición cloud no puede usar el planificador automático.")
         if task.planner == "codex-plus" and not allow_cloud:
             raise ValueError("Codex Plus requiere allow_cloud=true en el perfil.")
         suites = data.get("verification_profiles", {})
@@ -74,7 +76,8 @@ class Projects:
         git(root, "rev-parse", "--verify", "HEAD^{commit}")
         profile = {"name": name, "repo": str(root), "verify": list(task.verify), "model": task.model,
                    "endpoint": task.endpoint, "planner": planner, "max_attempts": task.max_attempts,
-                   "allow_cloud": allow_cloud, "verification_profiles": suites, "verification_paths": paths}
+                   "allow_cloud": allow_cloud, "verification_profiles": suites, "verification_paths": paths,
+                   "editor": task.editor, "allow_cloud_source": data.get("allow_cloud_source") is True}
         statement = "INSERT INTO projects (name, settings) VALUES (?, ?)"
         if replace:
             statement += " ON CONFLICT(name) DO UPDATE SET settings=excluded.settings"

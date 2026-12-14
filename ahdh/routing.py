@@ -28,7 +28,8 @@ def choose_route(task, journal, revision):
                 prior = json.loads(data)["task"]
                 keys = ("model", "endpoint", "max_attempts", "semantic_scope")
                 sequences = ("files", "symbols", "verify")
-                if (any(prior.get(key) != getattr(task, key) for key in keys)
+                if (prior.get("editor", "ollama") != task.editor
+                        or any(prior.get(key) != getattr(task, key) for key in keys)
                         or any(tuple(prior.get(key, ())) != getattr(task, key) for key in sequences)
                         or tuple(map(tuple, prior.get("verify_additional", ()))) != task.verify_additional):
                     continue

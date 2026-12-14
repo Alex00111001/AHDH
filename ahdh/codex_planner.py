@@ -119,21 +119,15 @@ def included_usage(quotas):
     return {"authentication": "chatgpt", "plan_type": "plus", "paid_credits": False, "used_percent": windows}
 
 
-def plan(objective, metadata):
+def run_structured(prompt, output_schema):
     binary = executable()
     env = {key: value for key, value in os.environ.items()
            if key.upper() == "CODEX_HOME" or not key.upper().startswith(("OPENAI_", "CODEX_", "CHATGPT_"))}
-    packet = {
-        "objective": objective,
-        "files": [{"path": name, "writable": details["editable"], "reasons": details["reasons"]}
-                  for name, details in metadata.items()],
-    }
-    prompt = PLAN_PROMPT + json.dumps(packet, ensure_ascii=False)
     with tempfile.TemporaryDirectory(prefix="ahdh-codex-") as work:
         status = account_status(binary, env, work)
         schema = Path(work) / "schema.json"
-        final = Path(work) / "plan.json"
-        schema.write_text(json.dumps(PLAN_SCHEMA), encoding="utf-8")
+        final = Path(work) / "result.json"
+        schema.write_text(json.dumps(output_schema), encoding="utf-8")
         command = [
             binary, "-a", "never", "-c", 'forced_login_method="chatgpt"', "-c", 'model_provider="openai"',
             "-c", 'web_search="disabled"', "-c", 'model_reasoning_effort="low"',
@@ -150,15 +144,24 @@ def plan(objective, metadata):
         events = [json.loads(line) for line in run.stdout.splitlines() if line.strip()]
         turn = next((event for event in reversed(events) if event.get("type") == "turn.completed"), None)
         if run.returncode or turn is None or not final.is_file():
-            raise PlannerUnavailable("Codex no produjo un plan con la sesión Plus. Revisa la sesión y el cupo.")
+            raise PlannerUnavailable("Codex no produjo una respuesta con la sesión Plus. Revisa la sesión y el cupo.")
         for event in events:
             if event.get("type", "").startswith("item.") and event.get("item", {}).get("type") not in {
                     "reasoning", "agent_message", "plan"}:
-                raise PlannerUnavailable("Se descartó el plan porque Codex intentó usar una herramienta.")
+                raise PlannerUnavailable("Se descartó la respuesta porque Codex intentó usar una herramienta.")
         result = json.loads(final.read_text(encoding="utf-8"))
-        instruction = result.get("instruction")
-        if not isinstance(instruction, str) or not instruction.strip() or len(instruction.encode()) > 3000:
-            raise PlannerUnavailable("Codex devolvió una instrucción vacía o demasiado larga.")
-    return instruction.strip(), {**status, "usage": turn.get("usage", {}),
-                                 "source_files_sent": 0, "mapped_paths": len(metadata)}
+    return result, {**status, "usage": turn.get("usage", {})}
 
+
+def plan(objective, metadata):
+    packet = {
+        "objective": objective,
+        "files": [{"path": name, "writable": details["editable"], "reasons": details["reasons"]}
+                  for name, details in metadata.items()],
+    }
+    prompt = PLAN_PROMPT + json.dumps(packet, ensure_ascii=False)
+    result, usage = run_structured(prompt, PLAN_SCHEMA)
+    instruction = result.get("instruction")
+    if not isinstance(instruction, str) or not instruction.strip() or len(instruction.encode()) > 3000:
+        raise PlannerUnavailable("Codex devolvió una instrucción vacía o demasiado larga.")
+    return instruction.strip(), {**usage, "source_files_sent": 0, "mapped_paths": len(metadata)}
