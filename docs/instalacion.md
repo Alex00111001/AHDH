@@ -1,0 +1,30 @@
+# Instalación y mantenimiento de AHDH en Windows
+
+## Instalar y arrancar
+
+1. Comprueba que `py -3.12 --version` y `git --version` funcionan. Para editar con un modelo local, instala Ollama según su documentación oficial y configura la opción `endpoint` del proyecto. El planificador Codex Plus es opcional.
+2. Si recibiste el archivo ZIP, compara su huella mediante `Get-FileHash -Algorithm SHA256 -LiteralPath RUTA_AL_ZIP` con el archivo `.sha256` publicado junto al binario.
+3. Extrae el ZIP en una carpeta de tu elección. Para conservar el historial entre versiones, elige una carpeta persistente separada y pásala en todos los comandos mediante `--state-dir`.
+
+Desde PowerShell, sustituye las rutas del ejemplo:
+
+```powershell
+& 'C:\Apps\AHDH\ahdh.cmd' --state-dir 'C:\Datos\AHDH' --help
+& 'C:\Apps\AHDH\ahdh.cmd' --state-dir 'C:\Datos\AHDH' gui
+```
+
+La distribución utiliza las dependencias disponibles en el equipo. La aplicación puede registrarse y consultar la cola sin una cuenta de Codex. Consulta el [manual de uso](../README.md) para añadir perfiles, encolar, cancelar, recuperar y revisar parches.
+
+## Actualizar y volver a una versión anterior
+
+Detén el procesamiento y cierra las interfaces. Conserva la carpeta de la versión anterior y haz una copia de la carpeta de estado. Extrae la versión nueva en otra carpeta y arráncala con el mismo `--state-dir`. Comprueba `queue` y `projects`. Si necesitas volver atrás después de que una versión cambie el esquema de estado, conserva la carpeta de estado nueva y restaura la copia previa en otra ruta antes de iniciar la versión anterior. Comprueba las tareas que se hayan ejecutado desde la copia antes de volver a encolarlas.
+
+## Construir la distribución
+
+En una copia Git del producto:
+
+```powershell
+.\build-release.ps1 -OutputDirectory 'C:\Distribuciones\AHDH'
+```
+
+El ZIP se construye a partir del commit indicado y tiene un comprobante SHA-256. El estado operativo, los resultados y las credenciales se gestionan fuera del paquete.
