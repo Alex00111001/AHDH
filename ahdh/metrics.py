@@ -39,7 +39,7 @@ def model_usage(calls, usage, timings, fields):
     }
 
 
-def semantic_usage(events):
+def semantic_usage(events, requests, responses, timings):
     def call_count(event):
         if "calls" in event:
             return event["calls"]
@@ -47,17 +47,18 @@ def semantic_usage(events):
             return 0
         return 2 if "catalog" in event and event.get("eligible_files", 0) > 12 else 1
 
-    calls = sum(map(call_count, events))
-    reported = sum(event.get("requests_with_token_counts", call_count(event))
-                   for event in events if type(event.get("input_tokens")) is int
+    calls = len(requests) if requests else sum(map(call_count, events))
+    usage = responses if requests else events
+    reported = sum(event.get("requests_with_token_counts", 1 if requests else call_count(event))
+                   for event in usage if type(event.get("input_tokens")) is int
                    and type(event.get("output_tokens")) is int)
-    timing = [event.get("elapsed_ns") for event in events]
+    elapsed_ns = observed_total(timings or events, "elapsed_ns", calls or len(timings))
     return {
         "calls": calls,
         "requests_with_token_counts": reported,
-        "input_tokens": observed_total(events, "input_tokens", calls),
-        "output_tokens": observed_total(events, "output_tokens", calls),
-        "seconds": seconds(sum(timing)) if all(type(value) is int for value in timing) else None,
+        "input_tokens": observed_total(usage, "input_tokens", calls),
+        "output_tokens": observed_total(usage, "output_tokens", calls),
+        "seconds": seconds(elapsed_ns) if elapsed_ns is not None else None,
     }
 
 
@@ -118,7 +119,8 @@ def read_metrics(journal, run):
                          ("prompt_tokens", "generated_tokens", "cached_prompt_tokens"))
     server_ns = observed_total(proposals, "duration_ns", editor["calls"])
     editor["server_seconds"] = seconds(server_ns) if server_ns is not None else None
-    search = semantic_usage(records("semantic_context"))
+    search = semantic_usage(records("semantic_context"), records("semantic_request"),
+                            records("semantic_response"), records("semantic_timing"))
     tests = records("attempt_verification") or records("verified")
     test_times = [e.get("elapsed_ns") for e in records("baseline") + tests]
     test_elapsed = seconds(sum(test_times)) if test_times and all(type(ns) is int for ns in test_times) else None

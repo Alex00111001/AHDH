@@ -64,7 +64,7 @@ def shortlist(entries, records, query, expansion):
     return catalog
 
 
-def semantic_search(repo, query, scope, endpoint, model, limit, *, revision=None, slot_owned=False, exclude=(), database=None):
+def semantic_search(repo, query, scope, endpoint, model, limit, *, revision=None, slot_owned=False, exclude=(), database=None, record=None):
     from urllib.parse import urlsplit
 
     if not query.strip() or len(query.encode()) > 1800:
@@ -75,7 +75,7 @@ def semantic_search(repo, query, scope, endpoint, model, limit, *, revision=None
     if (address.scheme != "http" or address.hostname != "127.0.0.1" or not address.port or
             address.username or address.password or address.path not in ("", "/")
             or address.query or address.fragment):
-        raise ValueError("La bÃºsqueda solo utiliza un endpoint HTTP de Ollama en 127.0.0.1.")
+        raise ValueError("La búsqueda solo utiliza un endpoint HTTP de Ollama en 127.0.0.1.")
     if scope != ".":
         validate_path(scope)
     revision = revision or git(repo, "rev-parse", "--verify", "HEAD^{commit}").stdout.decode().strip()
@@ -89,6 +89,16 @@ def semantic_search(repo, query, scope, endpoint, model, limit, *, revision=None
     entries = [(name, *tracked[name]) for name in candidates]
     records, index = metadata_for(repo, entries, database)
     client = Ollama(f"http://127.0.0.1:{address.port}", model)
+
+    def generate(stage, payload):
+        if record:
+            record("semantic_request", stage=stage)
+        response = client.request("/api/generate", payload)
+        if record:
+            record("semantic_response", stage=stage, input_tokens=response.get("prompt_eval_count"),
+                   output_tokens=response.get("eval_count"))
+        return response
+
     with (nullcontext(True) if slot_owned else execution_slot()) as acquired:
         if not acquired:
             raise ValueError("AHDH está ejecutando otra tarea. Repite la búsqueda cuando termine.")
@@ -97,7 +107,7 @@ def semantic_search(repo, query, scope, endpoint, model, limit, *, revision=None
                 return {"revision": revision, "scope": scope, "ranked_candidates": 0, "results": []}
             raise ValueError("No hay archivos Python analizables en el ámbito.")
         identity = client.local_model()
-        expansion = client.request("/api/generate", {
+        expansion = generate("expansion", {
             "model": model,
             "system": (
                 "Convert the source-code search query into English search terms. "
@@ -109,7 +119,7 @@ def semantic_search(repo, query, scope, endpoint, model, limit, *, revision=None
             "think": False, "stream": False,
         }) if len(entries) > MAX_CANDIDATES else {}
         catalog = shortlist(entries, records, query, expansion.get("response", ""))
-        response = client.request("/api/generate", {
+        response = generate("ranking", {
             "model": model,
             "system": (
                 "Rank source files by semantic relevance to the query, even when the query uses another language. "
@@ -120,12 +130,12 @@ def semantic_search(repo, query, scope, endpoint, model, limit, *, revision=None
             "think": False, "stream": False, "format": SCHEMA,
         })
     if response.get("done_reason") != "stop":
-        raise ValueError("Ollama no devolviÃ³ una clasificaciÃ³n completa.")
+        raise ValueError("Ollama no devolvió una clasificación completa.")
     ids = json.loads(response["response"])["ids"]
     if (not isinstance(ids, list)
             or any(type(i) is not int or not 1 <= i <= len(catalog) for i in ids)
             or len(set(ids)) != len(ids)):
-        raise ValueError("El clasificador devolviÃ³ identificadores invÃ¡lidos.")
+        raise ValueError("El clasificador devolvió identificadores inválidos.")
     requests = [item for item in (expansion, response) if item]
     input_counts = [item["prompt_eval_count"] for item in requests if type(item.get("prompt_eval_count")) is int]
     output_counts = [item["eval_count"] for item in requests if type(item.get("eval_count")) is int]
@@ -142,7 +152,7 @@ def semantic_search(repo, query, scope, endpoint, model, limit, *, revision=None
 
 def augment_context(context, repo, revision, ranked):
     if ranked["revision"] != revision:
-        raise ValueError("La bÃºsqueda corresponde a otro commit.")
+        raise ValueError("La búsqueda corresponde a otro commit.")
     if not ranked["results"]:
         return []
     tracked = repository_files(repo, revision)

@@ -28,3 +28,23 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(metrics["mimo"]["seconds"], 4)
         self.assertEqual(metrics["retries"], 1)
         self.assertIn("124/17*", format_metrics([metrics]))
+
+    def test_interrupted_search_preserves_completed_response_counts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = Journal(Path(directory))
+            run = "interrupted"
+            journal.record(run, "started", planner="local")
+            journal.record(run, "semantic_request", stage="expansion")
+            journal.record(run, "semantic_response", stage="expansion",
+                           input_tokens=25, output_tokens=7)
+            journal.record(run, "semantic_request", stage="ranking")
+            journal.record(run, "cancelled")
+            metrics = read_metrics(journal, run)
+
+        self.assertEqual(metrics["result"], "cancelled")
+        self.assertEqual(metrics["mimo_search"]["calls"], 2)
+        self.assertEqual(metrics["mimo_search"]["requests_with_token_counts"], 1)
+        self.assertEqual(metrics["mimo"]["input_tokens"], 25)
+        self.assertIsNone(metrics["mimo_search"]["seconds"])
+        self.assertEqual(metrics["retries"], 0)
+        self.assertIn("25/7*", format_metrics([metrics]))
