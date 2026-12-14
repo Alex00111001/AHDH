@@ -29,7 +29,8 @@ def choose_route(task, journal, revision):
                 keys = ("model", "endpoint", "max_attempts", "semantic_scope")
                 sequences = ("files", "symbols", "verify")
                 if (any(prior.get(key) != getattr(task, key) for key in keys)
-                        or any(tuple(prior.get(key, ())) != getattr(task, key) for key in sequences)):
+                        or any(tuple(prior.get(key, ())) != getattr(task, key) for key in sequences)
+                        or tuple(map(tuple, prior.get("verify_additional", ()))) != task.verify_additional):
                     continue
                 planner = prior.get("planner", "local")
                 evidence.setdefault(planner, {"run": run, "result": status})

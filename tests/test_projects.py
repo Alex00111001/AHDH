@@ -48,6 +48,21 @@ class ProjectsTests(unittest.TestCase):
                            self.root, replace=True)
         self.assertEqual(self.task().planner, "codex-plus")
 
+    def test_selects_named_verification_and_pins_order(self):
+        from ahdh.lifecycle import prepare
+
+        suite = [["py.exe", "unit.py"], ["py.exe", "contract.py"]]
+        self.registry.save({**self.profile, "verification_profiles": {"full": suite}}, self.root)
+        selected = self.task(verification_profile="full")
+        self.assertEqual(selected.verify, tuple(suite[0]))
+        self.assertEqual(selected.verify_additional, (tuple(suite[1]),))
+        journal = Journal(self.root / "state")
+        run = prepare(selected, journal)
+        self.registry.save(self.profile, self.root, replace=True)
+        self.assertEqual(journal.events(run)[0]["task"]["verify_additional"], [suite[1]])
+        with self.assertRaisesRegex(ValueError, "no existe"):
+            self.task(verification_profile="full")
+
     def test_auto_escalates_only_after_matching_local_failure_and_consent(self):
         from ahdh.lifecycle import prepare, recover
 

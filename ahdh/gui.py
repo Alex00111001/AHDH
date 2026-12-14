@@ -120,9 +120,13 @@ def launch(journal):
         checks = [e for e in events if e["event"] == "attempt_verification"]
         if not checks:
             checks = [e for e in events if e["event"] == "verified"]
-        fill(checks_view, "\n\n".join(
-            f"Intento {entry.get('attempt', 1)} · Código de salida {entry['exit_code']}\n{entry['output']}"
-            for entry in checks))
+        details = [f"Intento {entry.get('attempt', 1)} | Código de salida {entry['exit_code']}\n{entry['output']}"
+                   for entry in checks]
+        for entry in events:
+            if entry["event"] == "verification_check":
+                stage = f"Intento {entry['attempt']}" if entry["attempt"] else "Base"
+                details.append(f"{stage} | Control {entry['number']} | Salida {entry['exit_code']}")
+        fill(checks_view, "\n\n".join(details))
         fill(patch_view, "")
         fill(metrics_view, format_metrics([read_metrics(journal, run)]))
         if patch:

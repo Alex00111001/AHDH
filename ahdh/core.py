@@ -48,6 +48,7 @@ class Task:
     max_attempts: int = DEFAULT_ATTEMPTS
     auto_cloud: bool | None = None
     semantic_scope: str | None = None
+    verify_additional: tuple[tuple[str, ...], ...] = ()
 
     @classmethod
     def load(cls, manifest):
@@ -74,14 +75,11 @@ class Task:
                 for name in names):
             raise ValueError("symbols debe contener hasta 16 identificadores simples o cualificados.")
         symbols = tuple(dict.fromkeys(names))
-        verify = data["verify"]
-        if not isinstance(verify, list) or not verify or not all(isinstance(arg, str) and arg for arg in verify):
-            raise ValueError("verify debe ser una lista de argumentos no vacía.")
-        executable = Path(verify[0])
-        if executable.name.casefold() in {"cmd.exe", "cmd", "powershell", "pwsh", "bash", "sh"}:
-            raise ValueError("Indica el ejecutable de verificación directamente.")
-        if executable.suffix.casefold() in {".cmd", ".bat", ".ps1"}:
-            raise ValueError("Usa un ejecutable de verificación, no un lanzador de shell.")
+        verify = validation_command(data["verify"])
+        additional = data.get("verify_additional", [])
+        if not isinstance(additional, list) or len(additional) > 7:
+            raise ValueError("Se admiten hasta ocho comandos por perfil de verificación.")
+        additional = tuple(validation_command(command) for command in additional)
         attempts = data.get("max_attempts", DEFAULT_ATTEMPTS)
         if type(attempts) is not int or not 1 <= attempts <= MAX_ATTEMPTS:
             raise ValueError(f"max_attempts debe ser un entero entre 1 y {MAX_ATTEMPTS}.")
@@ -103,7 +101,18 @@ class Task:
             if semantic_scope != ".":
                 validate_path(semantic_scope)
         return cls(repo, objective, files, symbols, tuple(verify), model, f"http://127.0.0.1:{endpoint.port}",
-                   planner, attempts, semantic_scope=semantic_scope)
+                   planner, attempts, semantic_scope=semantic_scope, verify_additional=additional)
+
+
+def validation_command(verify):
+    if not isinstance(verify, list) or not verify or not all(isinstance(arg, str) and arg for arg in verify):
+        raise ValueError("verify debe ser una lista de argumentos no vacía.")
+    executable = Path(verify[0])
+    if executable.name.casefold() in {"cmd.exe", "cmd", "powershell", "pwsh", "bash", "sh"}:
+        raise ValueError("Indica el ejecutable de verificación directamente.")
+    if executable.suffix.casefold() in {".cmd", ".bat", ".ps1"}:
+        raise ValueError("Usa un ejecutable de verificación, no un lanzador de shell.")
+    return tuple(verify)
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -251,6 +260,21 @@ def verify(checkout, args):
         return run.returncode, output.read(MAX_VERIFICATION_BYTES).decode("utf-8", errors="replace")
 
 
+def verify_task(checkout, task, record, attempt):
+    if not task.verify_additional:
+        return verify(checkout, task.verify)
+    outputs = []
+    for index, command in enumerate((task.verify, *task.verify_additional), 1):
+        clock = time.perf_counter_ns()
+        status, output = verify(checkout, command)
+        elapsed = time.perf_counter_ns() - clock
+        record("verification_check", attempt=attempt, number=index, exit_code=status, elapsed_ns=elapsed)
+        outputs.append(f"Check {index} (exit {status})\n{output}")
+        if status:
+            break
+    return status, "\n".join(outputs)
+
+
 def execute(task, journal, notify=lambda event: None, *, run=None, revision=None, scratch=None, previous=()):
     managed = run is not None
     run = run or uuid.uuid4().hex
@@ -293,7 +317,7 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
             git(Path(scratch), "clone", "--no-local", "--no-checkout", "--", str(task.repo), str(checkout))
             git(checkout, "checkout", "--detach", revision)
             clock = time.perf_counter_ns()
-            before, baseline_log = verify(checkout, task.verify)
+            before, baseline_log = verify_task(checkout, task, event, 0)
             event("baseline", exit_code=before, output=baseline_log, elapsed_ns=time.perf_counter_ns() - clock)
             editor = Ollama(task.endpoint, task.model)
             model = editor.local_model()
@@ -356,7 +380,7 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
                     continue
                 event("candidate", attempt=number, sha256=digest(patch))
                 clock = time.perf_counter_ns()
-                after, output = verify(attempt_dir, task.verify)
+                after, output = verify_task(attempt_dir, task, event, number)
                 verify_ns = time.perf_counter_ns() - clock
                 confirmed = git(attempt_dir, "diff", "--no-ext-diff", "--no-textconv", "--binary", revision).stdout
                 if confirmed != patch:

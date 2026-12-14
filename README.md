@@ -152,3 +152,23 @@ Las métricas por tarea muestran el total de MiMo y el desglose de búsqueda sem
 Las métricas muestran el pico de memoria comprometida del proceso de trabajo y sus descendientes, medido por Windows. El JSON lo publica en bytes como `resources.worker_peak_commit_bytes`. Ollama funciona como servicio separado, por lo que su memoria y la VRAM quedan fuera del alcance de este contador. Las tareas anteriores a esta medición muestran el valor como ausente.
 
 La columna de VRAM muestra el mayor valor de memoria residente que Ollama informó para el modelo después de las propuestas de edición. Se identifica el modelo por su digest y se registra el número de muestras. El valor describe la residencia del modelo en el servicio compartido. El pico transitorio durante la generación y la memoria total de la GPU quedan fuera de esta medición.
+
+### Perfiles de verificación
+
+En el JSON del proyecto, `verify` es el comando predeterminado. Añade `verification_profiles` para guardar secuencias de controles. Por ejemplo:
+
+```json
+{
+  "name": "envios",
+  "repo": "C:/dev/envios",
+  "verify": ["py.exe", "-3.12", "-m", "unittest", "tests.test_unit"],
+  "verification_profiles": {
+    "contratos": [
+      ["py.exe", "-3.12", "-m", "unittest", "tests.test_unit"],
+      ["py.exe", "-3.12", "-m", "unittest", "tests.test_contracts"]
+    ]
+  }
+}
+```
+
+En el manifiesto añade `"project": "envios"` y `"verification_profile": "contratos"`. La CLI y la GUI leen el mismo manifiesto. La cola fija los comandos al recibir la tarea. AHDH los ejecuta en el orden declarado y detiene la secuencia de ese intento tras el primer fallo.

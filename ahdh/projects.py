@@ -7,12 +7,12 @@ from pathlib import Path
 import re
 import sqlite3
 
-from .core import Task
+from .core import Task, validation_command
 from .repository import git
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,47}")
-PROFILE_FIELDS = {"name", "repo", "verify", "model", "endpoint", "planner", "max_attempts", "allow_cloud"}
-TASK_FIELDS = {"version", "project", "objective", "files", "symbols", "semantic_scope"}
+PROFILE_FIELDS = {"name", "repo", "verify", "model", "endpoint", "planner", "max_attempts", "allow_cloud", "verification_profiles"}
+TASK_FIELDS = {"version", "project", "objective", "files", "symbols", "semantic_scope", "verification_profile"}
 
 
 class Projects:
@@ -50,13 +50,21 @@ class Projects:
                                "version": 1, "objective": "Validate project settings"}, base)
         if task.planner == "codex-plus" and not allow_cloud:
             raise ValueError("Codex Plus requiere allow_cloud=true en el perfil.")
+        suites = data.get("verification_profiles", {})
+        if not isinstance(suites, dict) or len(suites) > 16:
+            raise ValueError("verification_profiles admite hasta 16 perfiles con nombre.")
+        for suite, commands in suites.items():
+            if not NAME.fullmatch(suite) or not isinstance(commands, list) or not 1 <= len(commands) <= 8:
+                raise ValueError("Cada perfil de verificación requiere un nombre y entre uno y ocho comandos.")
+            for command in commands:
+                validation_command(command)
         root = Path(git(task.repo, "rev-parse", "--show-toplevel").stdout.decode("utf-8").strip()).resolve()
         if root != task.repo:
             raise ValueError("Selecciona la raíz del repositorio Git.")
         git(root, "rev-parse", "--verify", "HEAD^{commit}")
         profile = {"name": name, "repo": str(root), "verify": list(task.verify), "model": task.model,
                    "endpoint": task.endpoint, "planner": planner, "max_attempts": task.max_attempts,
-                   "allow_cloud": allow_cloud}
+                   "allow_cloud": allow_cloud, "verification_profiles": suites}
         statement = "INSERT INTO projects (name, settings) VALUES (?, ?)"
         if replace:
             statement += " ON CONFLICT(name) DO UPDATE SET settings=excluded.settings"
@@ -73,10 +81,18 @@ class Projects:
             raise ValueError("El manifiesto debe ser un objeto JSON.")
         if "project" in task:
             if task.keys() - TASK_FIELDS:
-                raise ValueError("Una tarea con perfil solo puede declarar el objetivo, los símbolos y los archivos.")
+                raise ValueError("Una tarea con perfil solo puede declarar campos de tarea y elegir un perfil de verificación.")
             profile = self.get(task["project"])
             task = {**profile, **task}
+            selected = task.get("verification_profile")
+            if selected is not None:
+                if not isinstance(selected, str) or selected not in profile.get("verification_profiles", {}):
+                    raise ValueError("El perfil de verificación seleccionado no existe.")
+                commands = profile["verification_profiles"][selected]
+                task["verify"], task["verify_additional"] = commands[0], commands[1:]
             if profile["planner"] == "auto":
                 resolved = Task.from_data({**task, "planner": "local"}, manifest.parent)
                 return replace(resolved, auto_cloud=profile["allow_cloud"])
+        elif "verification_profile" in task:
+            raise ValueError("Selecciona un proyecto para usar un perfil de verificación.")
         return Task.from_data(task, manifest.parent)
