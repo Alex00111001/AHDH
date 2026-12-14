@@ -1,0 +1,41 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from ahdh.core import Journal, Task, execute
+from ahdh.repository import git
+
+
+class RetryTests(unittest.TestCase):
+    def test_empty_hybrid_proposal_retries_with_baseline_and_reuses_plan(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            repo = home / "repo"
+            repo.mkdir()
+            git(repo, "init", "-q", "--template=")
+            (repo / "rate.py").write_bytes(b"RATE = 10\n")
+            git(repo, "add", "rate.py")
+            git(repo, "-c", "user.name=Evaluation", "-c", "user.email=ahdh@example.invalid",
+                "commit", "-qm", "Fixture")
+            task = Task.from_data({
+                "version": 1, "repo": str(repo), "objective": "Set RATE to 11",
+                "files": ["rate.py"], "verify": ["verify.exe"], "planner": "codex-plus",
+                "max_attempts": 2,
+            }, home)
+            journal = Journal(home / "state")
+            with (patch("ahdh.core.plan", return_value=("Set RATE to 11", {})) as planner,
+                  patch("ahdh.core.Ollama") as ollama,
+                  patch("ahdh.core.verify", side_effect=[(1, "expected 11"), (0, "OK")])):
+                editor = ollama.return_value
+                editor.propose.side_effect = [
+                    ([{"path": "rate.py", "content": "RATE = 10\n"}], {}),
+                    ([{"path": "rate.py", "content": "RATE = 11\n"}], {}),
+                ]
+                run, status = execute(task, journal)
+            self.assertEqual(status, "review")
+            planner.assert_called_once()
+            self.assertEqual(editor.propose.call_count, 2)
+            self.assertIn("expected 11", editor.propose.call_args.kwargs["diagnostic"]["output"])
+            self.assertIn("proposal_rejected", [e["event"] for e in journal.events(run)])
+            self.assertEqual(git(repo, "status", "--porcelain").stdout, b"")

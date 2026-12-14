@@ -326,7 +326,18 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
                     raise ValueError("La propuesta supera el presupuesto del contexto de edición.")
                 patch = git(attempt_dir, "diff", "--no-ext-diff", "--no-textconv", "--binary", revision).stdout
                 if not patch:
-                    raise ValueError("La propuesta no aporta cambios.")
+                    message = "La propuesta no aporta cambios."
+                    event("proposal_rejected", attempt=number, reason="empty_patch", error=message)
+                    if number == task.max_attempts:
+                        return finish("failed", error=message)
+                    diagnostic = {
+                        "exit_code": before,
+                        "output": ("The proposal left the Git revision unchanged. Produce an actual edit "
+                                   "that addresses the objective. Baseline verification output:\n"
+                                   + baseline_log.encode("utf-8")[-MAX_DIAGNOSTIC_BYTES:].decode(
+                                       "utf-8", errors="ignore")),
+                    }
+                    continue
                 event("candidate", attempt=number, sha256=digest(patch))
                 clock = time.perf_counter_ns()
                 after, output = verify(attempt_dir, task.verify)
