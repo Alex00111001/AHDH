@@ -11,6 +11,7 @@ from .repository import blob_batch, digest, git, validate_path
 
 CONTEXT_BYTES = 16000
 MAX_FILE_BYTES = 12000
+MAX_ANALYSIS_BYTES = 256 * 1024
 MAX_EDITABLE = 8
 MAX_CONTEXT_FILES = 32
 IGNORED = {".venv", "venv", "node_modules", "dist", "build", "vendor", "__pycache__"}
@@ -113,7 +114,7 @@ def select_context(repo, revision, explicit, symbols, objective, database=None):
         if name not in tracked or tracked[name][1] > MAX_FILE_BYTES:
             raise ValueError(f"Archivo explícito no disponible o demasiado grande: {name}")
     entries = [(name, *meta) for name, meta in tracked.items()
-               if name.endswith(".py") and meta[1] <= MAX_FILE_BYTES and (
+               if name.endswith(".py") and meta[1] <= MAX_ANALYSIS_BYTES and (
                    name in explicit or not IGNORED.intersection(
                        part.casefold() for part in PurePosixPath(name).parts[:-1]))]
     analysis, index_stats = metadata_for(repo, entries, database)
@@ -152,6 +153,11 @@ def select_context(repo, revision, explicit, symbols, objective, database=None):
     while pending:
         name = pending.popleft()
         oid, size = tracked[name]
+        if size > MAX_FILE_BYTES:
+            if name in roots:
+                raise ValueError(f"El archivo raíz {name} excede el límite de edición por archivo.")
+            omitted[name] = "file_size"
+            continue
         if size > budget or len(selected) >= MAX_CONTEXT_FILES:
             if name in roots:
                 raise ValueError("Los archivos raíz exceden el presupuesto de contexto.")
@@ -181,4 +187,3 @@ def select_context(repo, revision, explicit, symbols, objective, database=None):
                           "editable": name in editable, "reasons": reasons[name]}
     index_stats["context_files_read"] = len(files)
     return Context(files, metadata, editable, omitted, index_stats)
-

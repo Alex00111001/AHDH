@@ -17,9 +17,11 @@ La Definición de Terminado sigue abierta. El benchmark pareado inicial sirve pa
 
 ## Siguiente unidad
 
-Verificar el índice incremental en un repositorio real grande y añadir registro de proyectos y configuración con CLI y GUI. El siguiente paso del enrutamiento será usar historial de verificación y permiso explícito para seleccionar el planificador.
+Evaluar fragmentos de solo lectura para recuperar dependencias grandes dentro del presupuesto y añadir registro de proyectos y configuración con CLI y GUI. El siguiente paso del enrutamiento será usar historial de verificación y permiso explícito para seleccionar el planificador.
 
 ## Checkpoints
 
 - `ace10df`: flujo integrado y requisitos, ejecución de los benchmarks pareados.
 - Índice incremental: 461,2 ms en el primer índice, 97,6 ms en caliente frente a 449,1 ms sin caché, 134,0 ms al cambiar un blob. Las tres pruebas de caché y el recorrido de contexto con MiMo desde CLI y GUI pasaron. El benchmark registró 121 aciertos de caché y un blob reanalizado tras el cambio.
+
+- Recuperación Django 5.2, commit `f38c858cdb3cb15fc47d1cde5ead505d30f01f6b`, 159 040 líneas Python bajo `django/`. La búsqueda literal incluyó 3 de 6 referencias esperadas. La selección estructural entregó 4 de 6 y la nueva instrumentación identificó las dos dependencias restantes como omitidas por tamaño. La muestra consta de tres consultas con referencias inspeccionadas. Evidencias en `recuperacion-django.json` y `recuperacion-django-omisiones.json` del chat. Reproducción con `py -3.12 -m benchmarks.benchmark_recuperacion REPO SALIDA.json`.

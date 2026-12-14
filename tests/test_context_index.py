@@ -53,6 +53,13 @@ class ContextIndexTests(unittest.TestCase):
         self.assertEqual(list(moved.files), ["shop/shipping_new.py", "shop/fee.py"])
         self.assertEqual(moved.index_stats["blobs_read"], 0)
 
+    def test_large_import_is_reported_without_sending_its_contents(self):
+        target = self.repo / "shop/fee.py"
+        target.write_bytes(b"LIMIT = 5000\n" + b"# large dependency\n" * 800)
+        context = self.select(self.commit())
+        self.assertEqual(list(context.files), ["shop/shipping.py"])
+        self.assertEqual(context.omitted["shop/fee.py"], "file_size")
+
     def test_corrupt_cache_falls_back_to_git(self):
         self.db.write_bytes(b"Not a SQLite database")
         selection = self.select(self.base)
