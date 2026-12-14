@@ -126,6 +126,7 @@ def read_metrics(journal, run):
     test_elapsed = seconds(sum(test_times)) if test_times and all(type(ns) is int for ns in test_times) else None
 
     resources, _ = first("process_resources")
+    resident_samples = records("model_residency")
     return {
         "id": run,
         "mode": "hybrid" if planner == "codex-plus" else "local",
@@ -141,7 +142,11 @@ def read_metrics(journal, run):
         "mimo": combined_usage(editor, search),
         "mimo_editor": editor,
         "mimo_search": search,
-        "resources": {"worker_peak_commit_bytes": resources.get("peak_commit_bytes")},
+        "resources": {
+            "worker_peak_commit_bytes": resources.get("peak_commit_bytes"),
+            "model_resident_vram_bytes": max((row["vram_bytes"] for row in resident_samples), default=None),
+            "model_resident_vram_samples": len(resident_samples),
+        },
         "retries": max(0, editor["calls"] - 1),
         "verification": {
             "exit_code": tests[-1]["exit_code"] if tests else None,
@@ -163,6 +168,9 @@ def format_metrics(items):
     def count(value):
         return "—" if value is None else str(value)
 
+    def mib(value):
+        return duration(value / (1024 ** 2) if value is not None else None)
+
     def usage(model):
         partial = "*" if model["requests_with_token_counts"] < model["calls"] else ""
         return f"{count(model['input_tokens'])}/{count(model['output_tokens'])}{partial}"
@@ -180,12 +188,13 @@ def format_metrics(items):
     ]
     models = [
         (r["id"][:12], usage(r["codex"]), usage(r["mimo"]), usage(r["mimo_search"]), str(r["retries"]),
-         duration(peak / (1024 ** 2) if (peak := r["resources"]["worker_peak_commit_bytes"]) is not None else None),
+         mib(r["resources"]["worker_peak_commit_bytes"]),
+         mib(r["resources"]["model_resident_vram_bytes"]),
          RESULT_LABELS.get(r["result"], r["result"]))
         for r in items
     ]
     return ("Tiempos en segundos\n" + table(
         ("Ejecución", "Modo", "Cola", "Total activo", "Codex", "MiMo total", "Búsqueda", "Pruebas"), timing)
         + "\n\nTokens de entrada/salida\n" + table(
-        ("Ejecución", "Codex (E/S)", "MiMo total (E/S)", "Búsqueda (E/S)", "Reintentos", "Memoria comprometida (MiB)", "Resultado"), models)
+        ("Ejecución", "Codex (E/S)", "MiMo total (E/S)", "Búsqueda (E/S)", "Reintentos", "Memoria comprometida (MiB)", "VRAM modelo (MiB)", "Resultado"), models)
         + "\n\n— sin dato registrado · * conteo parcial")

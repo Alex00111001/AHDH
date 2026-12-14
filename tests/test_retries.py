@@ -28,6 +28,7 @@ class RetryTests(unittest.TestCase):
                   patch("ahdh.core.Ollama") as ollama,
                   patch("ahdh.core.verify", side_effect=[(1, "expected 11"), (0, "OK")])):
                 editor = ollama.return_value
+                editor.resident_vram.return_value = None
                 editor.propose.side_effect = [
                     ([{"path": "rate.py", "content": "RATE = 10\n"}], {}),
                     ([{"path": "rate.py", "content": "RATE = 11\n"}], {}),

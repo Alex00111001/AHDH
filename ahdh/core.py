@@ -117,10 +117,10 @@ class Ollama:
         self.model = model
         self.http = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
 
-    def request(self, path, body=None):
+    def request(self, path, body=None, *, timeout=180):
         data = None if body is None else json.dumps(body).encode()
         request = urllib.request.Request(self.endpoint + path, data, {"Content-Type": "application/json"})
-        with self.http.open(request, timeout=180) as response:
+        with self.http.open(request, timeout=timeout) as response:
             payload = response.read(MAX_RESPONSE_BYTES + 1)
         if len(payload) > MAX_RESPONSE_BYTES:
             raise ValueError("La respuesta de Ollama excede el límite.")
@@ -132,6 +132,19 @@ class Ollama:
         if not model or model.get("remote_model") or model.get("remote_host") or not model.get("size"):
             raise ValueError(f"Ollama no tiene disponible el modelo local {self.model}.")
         return model
+
+    def resident_vram(self, digest):
+        if not digest:
+            return None
+        try:
+            models = self.request("/api/ps", timeout=1).get("models", [])
+            for entry in models:
+                size = entry.get("size_vram")
+                if entry.get("digest") == digest and type(size) is int and size >= 0:
+                    return size
+        except (OSError, ValueError, TypeError, AttributeError):
+            return None
+        return None
 
     def propose(self, objective, files, editable, model, diagnostic=None):
         packet = {"objective": objective, "editable_paths": editable, "files": files}
@@ -320,6 +333,9 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
                 finally:
                     event("editor_timing", attempt=number, elapsed_ns=time.perf_counter_ns() - clock)
                 event("proposal", attempt=number, **metrics)
+                vram = editor.resident_vram(model.get("digest"))
+                if vram is not None:
+                    event("model_residency", attempt=number, vram_bytes=vram)
                 writable = {name: candidate[name] for name in context.editable}
                 candidate.update(apply_proposal(attempt_dir, writable, edits))
                 if sum(len(content.encode("utf-8")) for content in candidate.values()) > CONTEXT_BYTES:
