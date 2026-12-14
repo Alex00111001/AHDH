@@ -57,7 +57,8 @@ def main():
                                "milliseconds": [round(value, 2) for value in samples],
                                "cache_hits": context.index_stats["cache_hits"],
                                "warm_median_ms": round(median(samples[1:]), 2),
-                               "editable": list(context.editable), "omitted": context.omitted},
+                               "editable": list(context.editable), "omitted": context.omitted,
+                               "files": context.metadata},
             })
     with args.output.open("x", encoding="utf-8") as file:
         json.dump({"revision": revision, "django_python_files": len(paths), "django_python_lines": lines,
