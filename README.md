@@ -121,3 +121,5 @@ py -3.12 -m ahdh metrics --json ID_LOCAL ID_HIBRIDO
 En la GUI, **Métricas** muestra los datos de la revisión abierta. Para comparar, selecciona varias tareas en **Cola** y pulsa **Comparar métricas**.
 
 El tiempo de cola va desde el envío hasta que se despacha la tarea. El tiempo activo incluye la preparación, los modelos, la verificación y la limpieza. También se muestran los tiempos de Codex, MiMo y pruebas por separado. Los tokens son los conteos de entrada y salida reportados por cada modelo. El JSON presenta el detalle por etapa, incluidas las lecturas de caché cuando el modelo las devuelve y el resultado de cada intento de verificación. Si una ejecución antigua carece de una medición, se muestra sin dato. Un plan recuperado no suma otra llamada ni tokens de Codex.
+
+El análisis estructural Python se guarda en `context-index.sqlite` por blob Git y versión del analizador. Al cambiar una revisión se reanalizan los blobs nuevos y se vuelven a resolver las rutas e imports relativos. El evento de contexto muestra cuántos blobs se leyeron y cuántos se reutilizaron.

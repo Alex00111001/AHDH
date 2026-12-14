@@ -243,9 +243,11 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
     try:
         revision = revision or git(task.repo, "rev-parse", "--verify", "HEAD^{commit}").stdout.decode().strip()
         event("started", repo=str(task.repo), revision=revision, model=task.model, objective=task.objective, planner=task.planner)
-        context = select_context(task.repo, revision, task.files, task.symbols, task.objective)
+        context = select_context(task.repo, revision, task.files, task.symbols, task.objective,
+                                 database=journal.root / "context-index.sqlite")
         event("context", files=context.metadata, editable=list(context.editable),
-              omitted=context.omitted, bytes=sum(item["bytes"] for item in context.metadata.values()))
+              omitted=context.omitted, bytes=sum(item["bytes"] for item in context.metadata.values()),
+              index=context.index_stats)
         scope = nullcontext(scratch) if scratch else tempfile.TemporaryDirectory(prefix="ahdh-run-", dir=journal.root)
         with scope as scratch:
             checkout = Path(scratch) / "checkout"

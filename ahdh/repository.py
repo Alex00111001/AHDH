@@ -37,3 +37,24 @@ def validate_path(name):
             path.suffix.casefold() in {".pem", ".key", ".pfx", ".p12"}):
         raise ValueError(f"Ruta fuera del alcance permitido: {name}")
     return name
+
+
+def blob_batch(repo, entries):
+    # Batch by object ID once per small block to bound the transient Git output.
+    for offset in range(0, len(entries), 32):
+        block = entries[offset:offset + 32]
+        command = ["git", "-C", str(repo), "cat-file", "--batch"]
+        output = subprocess.run(command, input=b"".join(oid + b"\n" for _, oid, _ in block),
+                                capture_output=True, check=True, timeout=90).stdout
+        cursor = 0
+        for name, oid, size in block:
+            end = output.index(b"\n", cursor)
+            if output[cursor:end].split() != [oid, b"blob", str(size).encode()]:
+                raise ValueError(f"Git devolvió un objeto inesperado: {name}")
+            cursor = end + 1
+            content = output[cursor:cursor + size]
+            cursor += size
+            if len(content) != size or output[cursor:cursor + 1] != b"\n":
+                raise ValueError(f"Lectura incompleta del archivo: {name}")
+            cursor += 1
+            yield name, content

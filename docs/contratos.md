@@ -1,0 +1,28 @@
+# Contratos del sistema
+
+Estos contratos complementan la [arquitectura](arquitectura.md) y mantienen separados los datos que la CLI y la GUI pueden utilizar.
+
+| Frontera | Contrato |
+|---|---|
+| Tarea y política | Manifiesto versionado, repositorio, objetivo, símbolos o archivos, verificador, editor, planificador y límite de intentos. El registro de envío añade identificador y commit inmutable. El manifiesto se valida antes de ejecutar. |
+| Contexto | Rutas relativas, huellas, motivos de selección, permiso de edición y omisiones por presupuesto. Los analizadores emiten símbolos y dependencias con una identidad de versión. Las rutas se resuelven desde la revisión fijada. |
+| Planificador | Objetivo, mapa de rutas y permisos de edición. Devuelve una instrucción estructurada y evidencia de uso. La tarea puede no tener planificador cloud. Los reintentos de edición reutilizan el plan cuando la selección coincide. |
+| Editor | Instrucción, contenido seleccionado, rutas editables y diagnóstico de pruebas opcional. Devuelve reemplazos acotados, uso del modelo y duración. El núcleo valida alcance y formato antes de escribir en la copia. |
+| Verificación | Comando declarado por el proyecto, revisión anterior, candidato y código de salida. La selección futura de pruebas afectadas deberá registrar la regla usada y el motivo de ampliación. |
+| Revisión y aplicación | Parche exacto, huella SHA-256, resultado de pruebas, repo y commit esperado. La aprobación debe identificar los mismos bytes. Un commit distinto o cambios locales solapados bloquean la aplicación. |
+| Recuperación | Una nueva ejecución enlaza el ID anterior, conserva parámetros y revisa el commit. El sistema decide qué datos persistidos se pueden reutilizar. Un resultado potencialmente incompleto no se publica como revisado. |
+| Métricas | Tiempos de cola, ejecución y etapas, entrada y salida por modelo, intentos, resultado y evidencia de disponibilidad. Los datos no observados se representan como ausentes. |
+
+## Separación de capacidades
+
+La CLI y la GUI leen y actúan sobre la misma cola, diario y artefactos. El núcleo dirige selección, planificación, edición, verificación y aprobación. Git aporta identidades inmutables y aislamiento de cambios. Las operaciones que modifican el directorio de trabajo se reservan al flujo de aplicación ya aprobado. El registro de proyectos y los controles de permisos deberán actuar en esa frontera compartida.
+
+## Modelo de amenazas inicial
+
+| Frontera | Amenaza | Control vigente y validación pendiente |
+|---|---|---|
+| Entradas del repositorio | Instrucciones dentro del código, rutas redirigidas o exposición de secretos | Se seleccionan blobs comprometidos y rutas validadas. El planificador recibe rutas y objetivo. El editor trata el código y los fallos como datos. Falta validar exhaustivamente detección de secretos, configuraciones de Git y convertidores externos. |
+| Verificador | Un comando de proyecto puede leer o modificar recursos de la cuenta que lo ejecuta | El manifiesto declara el ejecutable, la copia de trabajo es aislada y Windows controla el grupo de procesos. La copia Git por sí sola no confina el acceso a disco o red. Sigue pendiente un perfil de confinamiento verificable y la selección de comandos por proyecto. |
+| Cuenta de Codex | Uso de un proveedor o saldo ajeno al cupo acordado | Verificación de sesión Plus, cuota y ausencia de saldo de pago. Configuración de planificación aislada y herramientas desactivadas. El código no se incluye en el paquete del planificador. La política de red del verificador se evalúa aparte. |
+| Estado y aprobación | Parche alterado, aplicación duplicada o sobre cambios que llegaron después | Diario de estados, huella, commit y estado de archivos. Se usa una transacción de verificación de referencias Git durante la aplicación. La recuperación de tareas y el rollback de parches se validan por separado. |
+| Recursos del equipo | Saturación de GPU o procesos supervivientes | Cola serial y Windows Job Object para los procesos de la tarea. Los alias de ejecución y servicios externos se tratan como fronteras distintas. Falta validar concurrencia segura para componentes deterministas. |
