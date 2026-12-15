@@ -64,6 +64,17 @@ def shortlist(entries, records, query, expansion):
     return catalog
 
 
+def search_entries(repo, revision, scope, exclude=()):
+    tracked = repository_files(repo, revision)
+    candidates = [
+        name for name, (_, size) in tracked.items()
+        if name not in exclude and (scope == "." or name == scope or name.startswith(scope + "/"))
+        and name.endswith(".py") and 0 < size <= 256 * 1024
+        and not IGNORED.intersection(part.casefold() for part in PurePosixPath(name).parts[:-1])
+    ]
+    return [(name, *tracked[name]) for name in candidates]
+
+
 def semantic_search(repo, query, scope, endpoint, model, limit, *, revision=None, slot_owned=False, exclude=(), database=None, record=None):
     from urllib.parse import urlsplit
 
@@ -79,14 +90,7 @@ def semantic_search(repo, query, scope, endpoint, model, limit, *, revision=None
     if scope != ".":
         validate_path(scope)
     revision = revision or git(repo, "rev-parse", "--verify", "HEAD^{commit}").stdout.decode().strip()
-    tracked = repository_files(repo, revision)
-    candidates = [
-        name for name, (_, size) in tracked.items()
-        if name not in exclude and (scope == "." or name == scope or name.startswith(scope + "/"))
-        and name.endswith(".py") and 0 < size <= 256 * 1024
-        and not IGNORED.intersection(part.casefold() for part in PurePosixPath(name).parts[:-1])
-    ]
-    entries = [(name, *tracked[name]) for name in candidates]
+    entries = search_entries(repo, revision, scope, exclude)
     records, index = metadata_for(repo, entries, database)
     client = Ollama(f"http://127.0.0.1:{address.port}", model)
 
@@ -140,7 +144,7 @@ def semantic_search(repo, query, scope, endpoint, model, limit, *, revision=None
     input_counts = [item["prompt_eval_count"] for item in requests if type(item.get("prompt_eval_count")) is int]
     output_counts = [item["eval_count"] for item in requests if type(item.get("eval_count")) is int]
     return {"revision": revision, "model": model, "model_digest": identity.get("digest"),
-            "scope": scope, "eligible_files": len(candidates), "ranked_candidates": len(catalog),
+            "scope": scope, "eligible_files": len(entries), "ranked_candidates": len(catalog),
             "results": [catalog[i - 1]["path"] for i in ids[:limit]],
             "catalog": [entry["path"] for entry in catalog], "index": index,
             "calls": len(requests),
