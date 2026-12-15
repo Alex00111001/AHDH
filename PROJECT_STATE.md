@@ -139,3 +139,5 @@ Publicar una prueba reproducible del ciclo de vida desde el paquete de Windows. 
 - Se amplió la comprobación de cada verificador al índice de Git. La prueba preparó para commit un cambio del candidato sin alterar su diff de archivos. AHDH detectó la preparación y detuvo la secuencia antes del siguiente control. Pasaron 28 pruebas automatizadas.
 
 - Prueba integral de la revisión 46ac379 con los controles de HEAD, índice y diff activos. MiMo produjo un parche verificado después de la cancelación desde CLI, la terminación del supervisor y la cancelación y recuperación desde GUI. Evidencia: validacion-recuperacion-controles-git.txt.
+
+- Prueba reproducible del recorrido desde Codex en `benchmarks.validate_codex_workflow`. Ejecutada con MiMo local sobre la tarea de contrato del repositorio independiente. El diario conservó la huella de la vista previa y la CLI confirmó la huella del parche en revisión. El repositorio quedó limpio y la aprobación sigue pendiente. Evidencia: validacion-flujo-codex-reproducible.json.
