@@ -32,6 +32,20 @@ class VerificationTests(unittest.TestCase):
 
             target.write_bytes(b"PRICE = 1\n")
 
+            target.write_bytes(b"PRICE = 2\n")
+            candidate = git(repo, "diff", "--no-ext-diff", "--no-textconv", "--binary", revision).stdout
+
+            def staged(checkout, command):
+                git(checkout, "add", "price.py")
+                return 0, "OK"
+
+            with patch("ahdh.core.verify", side_effect=staged) as verifier:
+                with self.assertRaisesRegex(ValueError, "ndice Git"):
+                    verify_task(repo, task, lambda *args, **kwargs: None, 1, revision, candidate)
+                verifier.assert_called_once_with(repo, ("first.exe",))
+            git(repo, "restore", "--staged", "--", "price.py")
+            target.write_bytes(b"PRICE = 1\n")
+
             def committed(checkout, command):
                 git(checkout, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
                     "commit", "--allow-empty", "-qm", "Unexpected revision")

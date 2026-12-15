@@ -135,3 +135,5 @@ Publicar una prueba reproducible del ciclo de vida desde el paquete de Windows. 
 - AHDH comprueba después de cada verificador que el diff versionado coincide con el que recibió, también en la ejecución sobre la base. Si cambia, detiene la secuencia antes del siguiente control. La prueba de regresión usó Git real y un verificador controlado que modificó un archivo y devolvió cero. Pasaron 28 pruebas automatizadas.
 
 - Se amplió la comprobación de cada verificador para exigir que la copia conserve también su HEAD. La prueba creó un commit vacío durante un control y confirmó que AHDH detiene la secuencia antes del siguiente. Pasaron 28 pruebas automatizadas.
+
+- Se amplió la comprobación de cada verificador al índice de Git. La prueba preparó para commit un cambio del candidato sin alterar su diff de archivos. AHDH detectó la preparación y detuvo la secuencia antes del siguiente control. Pasaron 28 pruebas automatizadas.
