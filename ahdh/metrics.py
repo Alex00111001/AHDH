@@ -113,7 +113,8 @@ def read_metrics(journal, run):
     plans = records("plan")
     proposals = records("proposal")
     cloud_proposals = [e for e in proposals if e.get("provider") == "codex-plus"]
-    cloud_attempts = sum(e.get("provider") == "codex-plus" for e in records("editing"))
+    edit_requests = records("editing")
+    cloud_attempts = sum(e.get("provider") == "codex-plus" for e in edit_requests)
     editor_timings = records("editor_timing")
     codex = model_usage(len(events["planning"]) + cloud_attempts,
                         [e.get("usage") or {} for e in plans if not e.get("reused")]
@@ -133,6 +134,7 @@ def read_metrics(journal, run):
     test_times = [e.get("elapsed_ns") for e in records("baseline") + tests]
     test_elapsed = seconds(sum(test_times)) if test_times and all(type(ns) is int for ns in test_times) else None
 
+    context, _ = first("context")
     resources, _ = first("process_resources")
     resident_samples = records("model_residency")
     cloud_only = task.get("editor") == "codex-plus" or bool(cloud_attempts)
@@ -151,6 +153,11 @@ def read_metrics(journal, run):
         "mimo": combined_usage(editor, search),
         "mimo_editor": editor,
         "mimo_search": search,
+        "context": {
+            "selected_bytes": context.get("bytes"),
+            "editor_prepared_bytes": observed_total(edit_requests, "context_bytes", len(edit_requests)),
+            "editor_repeated_bytes": observed_total(edit_requests, "repeated_context_bytes", len(edit_requests)),
+        },
         "resources": {
             "worker_peak_commit_bytes": resources.get("peak_commit_bytes"),
             "model_resident_vram_bytes": max((row["vram_bytes"] for row in resident_samples), default=None),
@@ -202,8 +209,14 @@ def format_metrics(items):
          RESULT_LABELS.get(r["result"], r["result"]))
         for r in items
     ]
+    contexts = [
+        (r["id"][:12], count(r["context"]["selected_bytes"]), count(r["context"]["editor_prepared_bytes"]),
+         count(r["context"]["editor_repeated_bytes"])) for r in items
+    ]
     return ("Tiempos en segundos\n" + table(
         ("Ejecución", "Modo", "Cola", "Total activo", "Codex", "MiMo total", "Búsqueda", "Pruebas"), timing)
         + "\n\nTokens de entrada/salida\n" + table(
         ("Ejecución", "Codex (E/S)", "MiMo total (E/S)", "Búsqueda (E/S)", "Reintentos", "Memoria comprometida (MiB)", "VRAM modelo (MiB)", "Resultado"), models)
+        + "\n\nContexto en bytes\n" + table(
+            ("Ejecución", "Seleccionado", "Preparado para edición", "Repetido"), contexts)
         + "\n\n— sin dato registrado · * conteo parcial")

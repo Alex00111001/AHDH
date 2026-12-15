@@ -360,6 +360,7 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
             original = {name: context.files[name] for name in context.editable}
             candidate = dict(context.files)
             diagnostic = None
+            seen_context = set()
             for number in range(1, task.max_attempts + 1):
                 event("attempt", number=number, limit=task.max_attempts)
                 if diagnostic is not None:
@@ -371,7 +372,16 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
                 if previous_edits:
                     apply_proposal(attempt_dir, original, previous_edits)
                 provider = "ollama" if editor else "codex-plus"
-                event("editing", attempt=number, provider=provider)
+                payload_bytes = repeated_bytes = 0
+                for path, content in candidate.items():
+                    encoded = content.encode("utf-8")
+                    identity = (path, digest(encoded))
+                    payload_bytes += len(encoded)
+                    if identity in seen_context:
+                        repeated_bytes += len(encoded)
+                    seen_context.add(identity)
+                event("editing", attempt=number, provider=provider,
+                      context_bytes=payload_bytes, repeated_context_bytes=repeated_bytes)
                 clock = time.perf_counter_ns()
                 try:
                     if editor:

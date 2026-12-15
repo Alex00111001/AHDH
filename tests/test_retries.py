@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from ahdh.core import Journal, Task, execute
 from ahdh.repository import git
+from ahdh.metrics import read_metrics
 
 
 class RetryTests(unittest.TestCase):
@@ -40,3 +41,6 @@ class RetryTests(unittest.TestCase):
             self.assertIn("expected 11", editor.propose.call_args.kwargs["diagnostic"]["output"])
             self.assertIn("proposal_rejected", [e["event"] for e in journal.events(run)])
             self.assertEqual(git(repo, "status", "--porcelain").stdout, b"")
+            self.assertEqual(read_metrics(journal, run)["context"], {
+                "selected_bytes": 10, "editor_prepared_bytes": 20, "editor_repeated_bytes": 10,
+            })
