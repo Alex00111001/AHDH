@@ -17,7 +17,7 @@ import uuid
 from .context import select_context
 from .core import Task, execute
 from .process_tree import ProcessTree
-from .repository import git
+from .repository import digest, git
 from .review import RUN_ID
 from .routing import choose_route
 
@@ -64,22 +64,31 @@ def resolve_verification(task, journal, revision, context=None):
     }
 
 
-def preview_task(task, journal):
-    revision = revision_at(task.repo)
+def resolve_preview(task, journal, revision):
     context = select_context(task.repo, revision, task.files, task.symbols, task.objective,
                              database=journal.root / "context-index.sqlite",
                              include_consumers=bool(task.verification_policy))
     task, verification = resolve_verification(task, journal, revision, context)
     task, routing = choose_route(task, journal, revision)
-    return {
+    preview = {
         "repo": str(task.repo), "revision": revision, "editor": task.editor, "routing": routing,
         "editable": list(context.editable), "context": context.metadata, "omitted": context.omitted,
         "semantic_scope": task.semantic_scope, "verification": verification,
         "verify": [task.verify, *task.verify_additional],
     }
+    preview["sha256"] = digest(json.dumps(
+        {"task": snapshot(task), "preview": preview},
+        sort_keys=True, ensure_ascii=False, separators=(",", ":"),
+    ).encode("utf-8"))
+    return task, preview
 
 
-def prepare(task, journal, previous=None, *, expected_revision=None):
+def preview_task(task, journal):
+    _, preview = resolve_preview(task, journal, revision_at(task.repo))
+    return preview
+
+
+def prepare(task, journal, previous=None, *, expected_revision=None, expected_preview=None):
     revision = revision_at(task.repo)
     if expected_revision is not None and revision != expected_revision:
         raise ValueError(f"La revisión Git no coincide con la vista previa; HEAD está en {revision}.")
@@ -88,11 +97,17 @@ def prepare(task, journal, previous=None, *, expected_revision=None):
     if previous:
         routing = previous.get("routing")
         verification = previous.get("verification")
+    elif expected_preview is not None:
+        task, preview = resolve_preview(task, journal, revision)
+        if expected_preview != preview["sha256"]:
+            raise ValueError("La tarea ya no coincide con la vista previa. Genera una nueva.")
+        routing, verification = preview["routing"], preview["verification"]
     else:
         task, verification = resolve_verification(task, journal, revision)
         task, routing = choose_route(task, journal, revision)
     run = uuid.uuid4().hex
     journal.record(run, "queued", task=snapshot(task), revision=revision, routing=routing, verification=verification,
+                   preview_sha256=expected_preview,
                    recovered_from=previous["run"] if previous else None)
     return run
 

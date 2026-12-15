@@ -23,6 +23,7 @@ def main():
     run = commands.add_parser("run", help="Preparar, verificar y guardar una propuesta de edición")
     run.add_argument("manifest", type=Path)
     run.add_argument("--expect-revision", help="Revisión completa que debe coincidir con HEAD")
+    run.add_argument("--expect-preview", help="Huella SHA-256 devuelta por preview")
     preview = commands.add_parser("preview", help="Previsualizar contexto, ruta y pruebas sin encolar")
     preview.add_argument("manifest", type=Path)
     show = commands.add_parser("show", help="Consultar el historial y el resultado de una ejecución")
@@ -39,6 +40,7 @@ def main():
     enqueue = commands.add_parser("enqueue", help="Añadir un manifiesto a la cola persistente")
     enqueue.add_argument("manifest", type=Path)
     enqueue.add_argument("--expect-revision", help="Revisión completa que debe coincidir con HEAD")
+    enqueue.add_argument("--expect-preview", help="Huella SHA-256 devuelta por preview")
     commands.add_parser("queue", help="Mostrar la cola y el estado de cada tarea")
     commands.add_parser("work", help="Procesar la cola en orden de llegada")
     metrics = commands.add_parser("metrics", help="Comparar tiempos y uso de modelos de una o más tareas")
@@ -134,7 +136,7 @@ def main():
             run_id = recover(journal, args.id)
         else:
             run_id = prepare(projects.load_task(args.manifest.resolve()), journal,
-                             expected_revision=args.expect_revision)
+                             expected_revision=args.expect_revision, expected_preview=args.expect_preview)
         print(f"Ejecución: {run_id}", file=sys.stderr, flush=True)
         if args.command == "enqueue":
             print(json.dumps({"id": run_id, "status": "queued"}))

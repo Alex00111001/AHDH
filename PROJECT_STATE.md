@@ -119,3 +119,5 @@ Publicar una prueba reproducible del ciclo de vida desde el paquete de Windows. 
 - Vista previa CLI para el flujo desde Codex. Devuelve revisión, archivos editables, metadatos de contexto, verificador y motivos de enrutamiento antes de encolar, sin inferencia. Se verificó la coincidencia del plan de verificación con el encolado y se ejecutó el comando sobre un manifiesto del repositorio independiente con la cola vacía. Pasaron 25 pruebas automatizadas. Evidencia: validacion-vista-previa-ahdh.json.
 
 - La CLI admite `--expect-revision` al encolar o ejecutar. Se verificó el rechazo sin encolado cuando la revisión esperada no coincide y la retención del commit correcto cuando coincide. Pasaron 26 pruebas automatizadas. Evidencia: validacion-vista-previa-revision.json.
+
+- Protección de la vista previa en CLI mediante `--expect-preview`. La huella cubre la tarea resuelta, la revisión Git, el contexto estructural, las pruebas y el enrutamiento. El ensayo CLI rechazó un objetivo modificado sobre el mismo commit y dejó la cola vacía. Con el objetivo original, la tarea se encoló y el diario conservó la huella. Evidencia: validacion-vista-previa-huella.json.

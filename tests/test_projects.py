@@ -96,10 +96,15 @@ class ProjectsTests(unittest.TestCase):
         preview = preview_task(task, journal)
         self.assertEqual(preview["editable"], ["src/fee.py"])
         self.assertEqual(tasks(journal), [])
-        scoped = prepare(task, journal, expected_revision=preview["revision"])
+        with self.assertRaisesRegex(ValueError, "ya no coincide"):
+            prepare(self.task(symbols=["calculate"], objective="Different objective"), journal,
+                    expected_preview=preview["sha256"])
+        self.assertEqual(tasks(journal), [])
+        scoped = prepare(task, journal, expected_revision=preview["revision"], expected_preview=preview["sha256"])
         event = journal.events(scoped)[0]
         self.assertEqual(event["task"]["verify"], command)
         self.assertEqual(preview["revision"], event["revision"])
+        self.assertEqual(preview["sha256"], event["preview_sha256"])
         self.assertEqual(preview["verification"], event["verification"])
         self.assertEqual(preview["verify"], [tuple(command), tuple(integration)])
         self.assertEqual(event["verification"]["profiles"], {
