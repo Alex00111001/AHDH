@@ -51,7 +51,16 @@ def main():
     search.add_argument("--endpoint", default="http://127.0.0.1:11434")
     search.add_argument("--model", default=MODEL)
     search.add_argument("--limit", type=int, default=5)
+    diagnostics = commands.add_parser("doctor", help="Comprobar requisitos sin ejecutar inferencia")
+    diagnostics.add_argument("--endpoint", default="http://127.0.0.1:11434")
+    diagnostics.add_argument("--model", default=MODEL)
+    diagnostics.add_argument("--codex", action="store_true", help="Consultar la cuenta y el cupo de Codex Plus")
     args = parser.parse_args()
+    if args.command == "doctor":
+        from .diagnostics import check_environment
+        report = check_environment(args.endpoint, args.model, args.codex)
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return 0 if all(check["ok"] for check in report.values()) else 1
     journal = Journal(args.state_dir.resolve())
     if args.command == "gui":
         from .gui import launch

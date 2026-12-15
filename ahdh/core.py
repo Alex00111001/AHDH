@@ -91,11 +91,7 @@ class Task:
         model = data.get("model", MODEL)
         if not isinstance(model, str) or not re.fullmatch(r"[a-z0-9][a-z0-9._:-]*", model) or model.endswith("-cloud"):
             raise ValueError("Selecciona un modelo instalado localmente.")
-        endpoint = urllib.parse.urlsplit(data.get("endpoint", "http://127.0.0.1:11434"))
-        if (endpoint.scheme != "http" or endpoint.hostname != "127.0.0.1" or not endpoint.port or
-                endpoint.username or endpoint.password or endpoint.path not in ("", "/")
-                or endpoint.query or endpoint.fragment):
-            raise ValueError("Ollama debe estar en http://127.0.0.1 con un puerto explícito.")
+        endpoint = local_endpoint(data.get("endpoint", "http://127.0.0.1:11434"))
         semantic_scope = data.get("semantic_scope")
         if semantic_scope is not None:
             if not isinstance(semantic_scope, str):
@@ -108,8 +104,17 @@ class Task:
         if editor == "codex-plus" and (data.get("allow_cloud_source") is not True
                                        or planner != "local" or semantic_scope is not None):
             raise ValueError("La edición cloud requiere allow_cloud_source=true, sin planificador externo ni búsqueda Ollama.")
-        return cls(repo, objective, files, symbols, tuple(verify), model, f"http://127.0.0.1:{endpoint.port}",
+        return cls(repo, objective, files, symbols, tuple(verify), model, endpoint,
                    planner, attempts, semantic_scope=semantic_scope, verify_additional=additional, editor=editor)
+
+
+def local_endpoint(value):
+    endpoint = urllib.parse.urlsplit(value)
+    if (endpoint.scheme != "http" or endpoint.hostname != "127.0.0.1" or not endpoint.port or
+            endpoint.username or endpoint.password or endpoint.path not in ("", "/")
+            or endpoint.query or endpoint.fragment):
+        raise ValueError("Ollama debe estar en http://127.0.0.1 con un puerto explícito.")
+    return f"http://127.0.0.1:{endpoint.port}"
 
 
 def validation_command(verify):
@@ -143,8 +148,8 @@ class Ollama:
             raise ValueError("La respuesta de Ollama excede el límite.")
         return json.loads(payload)
 
-    def local_model(self):
-        tags = self.request("/api/tags").get("models", [])
+    def local_model(self, *, timeout=180):
+        tags = self.request("/api/tags", timeout=timeout).get("models", [])
         model = next((entry for entry in tags if entry.get("name") == self.model), None)
         if not model or model.get("remote_model") or model.get("remote_host") or not model.get("size"):
             raise ValueError(f"Ollama no tiene disponible el modelo local {self.model}.")

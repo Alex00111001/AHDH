@@ -132,10 +132,14 @@ def included_usage(quotas):
     return {"authentication": "chatgpt", "plan_type": "plus", "paid_credits": False, "used_percent": windows}
 
 
+def codex_environment():
+    return {key: value for key, value in os.environ.items()
+           if key.upper() == "CODEX_HOME" or not key.upper().startswith(("OPENAI_", "CODEX_", "CHATGPT_"))}
+
+
 def run_structured(prompt, output_schema):
     binary = executable()
-    env = {key: value for key, value in os.environ.items()
-           if key.upper() == "CODEX_HOME" or not key.upper().startswith(("OPENAI_", "CODEX_", "CHATGPT_"))}
+    env = codex_environment()
     with tempfile.TemporaryDirectory(prefix="ahdh-codex-") as work:
         status = account_status(binary, env, work)
         schema = Path(work) / "schema.json"
