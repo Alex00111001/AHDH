@@ -13,6 +13,14 @@ from .repository import digest
 
 EXTENSIONS = (".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx")
 
+TYPESCRIPT_EXTENSIONS = {".ts", ".mts", ".cts", ".tsx"}
+TYPESCRIPT_SUBSTITUTIONS = {
+    ".js": (".ts", ".tsx", ".d.ts", ".js", ".jsx"),
+    ".mjs": (".mts", ".d.mts", ".mjs"),
+    ".cjs": (".cts", ".d.cts", ".cjs"),
+    ".jsx": (".tsx", ".jsx"),
+}
+
 
 def relative_imports(name, imports, tracked):
     directory = posixpath.dirname(name)
@@ -22,8 +30,9 @@ def relative_imports(name, imports, tracked):
         base = posixpath.normpath(posixpath.join(directory, specifier))
         stem, suffix = posixpath.splitext(base)
         paths = [base]
-        if suffix in (".js", ".mjs", ".cjs", ".jsx"):
-            paths.extend(stem + extension for extension in (".ts", ".mts", ".cts", ".tsx"))
+        if suffix in TYPESCRIPT_SUBSTITUTIONS:
+            substitutions = [stem + extension for extension in TYPESCRIPT_SUBSTITUTIONS[suffix]]
+            paths = substitutions if PurePosixPath(name).suffix in TYPESCRIPT_EXTENSIONS else paths + substitutions
         elif not suffix:
             paths.extend(base + extension for extension in EXTENSIONS)
             paths.extend(base + "/index" + extension for extension in EXTENSIONS)
