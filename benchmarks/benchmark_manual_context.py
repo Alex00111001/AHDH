@@ -37,10 +37,15 @@ def main():
     parser.add_argument("repo", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--case", required=True)
+    parser.add_argument("--pairs", type=int, default=1)
     parser.add_argument("--read", action="append", default=[], help="Additional manually selected read-only file")
     parser.add_argument("--endpoint", default="http://127.0.0.1:11434")
     parser.add_argument("--model", default="mimo-v2.6:9b")
     args = parser.parse_args()
+    if args.pairs < 1:
+        parser.error("--pairs must be positive")
+    if args.output.exists() or not args.output.parent.is_dir():
+        parser.error("Choose a new report path inside an existing directory")
     repo = args.repo.resolve(strict=True)
     revision = git(repo, "rev-parse", "HEAD").stdout.decode().strip()
     cases = json.loads(git(repo, "show", f"{revision}:cases.json").stdout.decode("utf-8-sig"))
@@ -56,10 +61,21 @@ def main():
         "model": args.model, "prompt": "Ready", "stream": False, "think": False,
         "options": {"num_ctx": 8192, "num_predict": 1},
     })
-    results = {name: evaluate(repo, revision, client, model, case, files)
-               for name, files in (("manual", manual), ("ahdh", automatic))}
+    variants = (("manual", manual), ("ahdh", automatic))
+    pairs = []
+    for index in range(args.pairs):
+        order = variants if index % 2 == 0 else variants[::-1]
+        results = {}
+        for name, files in order:
+            try:
+                results[name] = evaluate(repo, revision, client, model, case, files)
+            except (OSError, ValueError, KeyError) as error:
+                results[name] = {"error": str(error)}
+            print(f"Pair {index + 1}: {name} completed", flush=True)
+        pairs.append({"order": [name for name, _ in order], "results": results})
     with args.output.open("x", encoding="utf-8") as file:
-        json.dump({"revision": revision, "case": case["case"], "results": results}, file, indent=2)
+        json.dump({"revision": revision, "case": case["case"], "pairs": pairs}, file, indent=2)
+
 
 
 if __name__ == "__main__":
