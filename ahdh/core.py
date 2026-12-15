@@ -293,6 +293,9 @@ def verify_task(checkout, task, record, attempt, revision, expected_patch=b""):
         clock = time.perf_counter_ns()
         status, output = verify(checkout, command)
         elapsed = time.perf_counter_ns() - clock
+        head = git(checkout, "rev-parse", "--verify", "HEAD^{commit}").stdout.decode().strip()
+        if head != revision:
+            raise ValueError(f"El control {index} cambió la revisión Git de la copia.")
         actual = git(checkout, "diff", "--no-ext-diff", "--no-textconv", "--binary", revision).stdout
         if actual != expected_patch:
             raise ValueError(f"El control {index} modificó archivos versionados durante las pruebas.")

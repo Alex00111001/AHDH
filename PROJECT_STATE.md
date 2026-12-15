@@ -133,3 +133,5 @@ Publicar una prueba reproducible del ciclo de vida desde el paquete de Windows. 
 - La recuperación reutiliza una tarea ya encolada, activa o lista para revisión para el mismo origen. Una recuperación fallida permite un nuevo intento. Se comprobó con Git y SQLite reales que pedir dos veces la recuperación conserva el mismo identificador y que el fallo de ese intento permite encolar otro. Pasaron 27 pruebas automatizadas.
 
 - AHDH comprueba después de cada verificador que el diff versionado coincide con el que recibió, también en la ejecución sobre la base. Si cambia, detiene la secuencia antes del siguiente control. La prueba de regresión usó Git real y un verificador controlado que modificó un archivo y devolvió cero. Pasaron 28 pruebas automatizadas.
+
+- Se amplió la comprobación de cada verificador para exigir que la copia conserve también su HEAD. La prueba creó un commit vacío durante un control y confirmó que AHDH detiene la secuencia antes del siguiente. Pasaron 28 pruebas automatizadas.
