@@ -311,7 +311,14 @@ def verify_task(checkout, task, record, attempt, revision, expected_patch=b""):
     return status, "\n".join(outputs)
 
 
-def execute(task, journal, notify=lambda event: None, *, run=None, revision=None, scratch=None, previous=()):
+def structural_context_digest(editable, metadata, omitted):
+    return digest(json.dumps(
+        {"editable": editable, "files": metadata, "omitted": omitted},
+        sort_keys=True, ensure_ascii=False, separators=(",", ":"),
+    ).encode("utf-8"))
+
+
+def execute(task, journal, notify=lambda event: None, *, run=None, revision=None, scratch=None, previous=(), expected_context=None):
     managed = run is not None
     run = run or uuid.uuid4().hex
 
@@ -331,6 +338,9 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
         event("started", repo=str(task.repo), revision=revision, model=task.model, objective=task.objective, planner=task.planner)
         context = select_context(task.repo, revision, task.files, task.symbols, task.objective,
                                  database=journal.root / "context-index.sqlite")
+        if expected_context is not None and expected_context != structural_context_digest(
+                context.editable, context.metadata, context.omitted):
+            raise ValueError("El contexto estructural cambió desde la vista previa. Genera una nueva tarea.")
         if task.semantic_scope:
             from .semantic import augment_context, semantic_search
 

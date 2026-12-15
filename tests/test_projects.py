@@ -151,6 +151,26 @@ class ProjectsTests(unittest.TestCase):
             prepare(changed, journal, expected_preview=prior["sha256"])
         self.assertEqual(tasks(journal), [])
 
+    def test_worker_stops_when_approved_structural_context_drifted(self):
+        from unittest.mock import patch
+        from ahdh.lifecycle import execute_queued, prepare, preview_task
+
+        repo = self.root / "repo"
+        (repo / "rate.py").write_text("RATE = 5\n", encoding="utf-8")
+        git(repo, "add", "rate.py")
+        git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+            "commit", "-qm", "Add rate")
+        journal = Journal(self.root / "state")
+        self.registry.save(self.profile, self.root)
+        task = self.task(files=["rate.py"])
+        preview = preview_task(task, journal)
+        run = prepare(task, journal, expected_preview=preview["sha256"])
+        with patch("ahdh.core.structural_context_digest", return_value="changed"), patch("ahdh.core.Ollama") as ollama:
+            _, status = execute_queued(journal, run)
+        self.assertEqual(status, "failed")
+        self.assertIn("estructural", journal.events(run)[-1]["error"])
+        ollama.assert_not_called()
+
     def test_auto_escalates_only_after_matching_local_failure_and_consent(self):
         from ahdh.lifecycle import prepare, recover
 
