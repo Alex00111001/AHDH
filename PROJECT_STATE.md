@@ -109,3 +109,5 @@ Publicar una prueba reproducible del ciclo de vida desde el paquete de Windows. 
 - Protección de cupo Plus reforzada para respuestas incompletas o incompatibles. Se añadieron pruebas de cupo incluido disponible, ventana agotada, créditos adicionales presentes o indeterminados y ausencia de proceso de inferencia tras un bloqueo. Pasaron 23 pruebas. La consulta real de cuenta y cupo aceptó la sesión Plus sin créditos de pago; esa comprobación no pidió inferencia.
 
 - Diagnóstico de disponibilidad `ahdh doctor`. Se comprobó Git/Python, MiMo disponible en Ollama y la cuenta Plus sin saldo de pago mediante consultas sin inferencia. También se verificó la salida de fallo cuando el puerto Ollama estaba cerrado y que el diagnóstico no crea el directorio de estado de la tarea. Pasaron 23 pruebas automatizadas. Evidencia: validacion-doctor-ahdh.json.
+
+- Diagnóstico por modo en CLI. En cloud se consulta la cuenta Plus sin exigir Ollama; en local no se consulta Codex; en híbrido se comprueban ambos. Se verificó el modo cloud en vivo con el puerto Ollama cerrado. Pasaron 25 pruebas automatizadas.

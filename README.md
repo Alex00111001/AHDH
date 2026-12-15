@@ -194,3 +194,5 @@ Las métricas de contexto distinguen los bytes seleccionados de los preparados p
 La comparación de selección manual y automática se puede repetir con `py -3.12 -m benchmarks.benchmark_manual_context REPO SALIDA.json --case GeneratedTestsCase --read fulfilment/pricing.py --pairs 2`. El comando usa el mismo editor MiMo y verificador en ambos lados, en copias separadas. Alterna el orden de las variantes y registra una edición por lado. Ten Ollama activo y usa `--endpoint` si escucha en otro puerto local.
 
 Antes de lanzar una tarea desde Codex, `ahdh.cmd doctor` comprueba Git y si el modelo configurado está disponible en Ollama local. Indica `--endpoint` o `--model` si usas otros valores. Añade `--codex` para consultar la cuenta Plus y el cupo incluido. El diagnóstico devuelve JSON y un código distinto de cero si alguna comprobación falla. La consulta no ejecuta inferencia ni crea un diario de tareas.
+
+Usa `doctor --mode cloud` si la tarea será exclusivamente con Codex Plus. En ese modo, el diagnóstico puede pasar con Ollama apagado. Para comprobar ambos servicios usa `doctor --mode hybrid`.

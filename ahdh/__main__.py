@@ -54,11 +54,14 @@ def main():
     diagnostics = commands.add_parser("doctor", help="Comprobar requisitos sin ejecutar inferencia")
     diagnostics.add_argument("--endpoint", default="http://127.0.0.1:11434")
     diagnostics.add_argument("--model", default=MODEL)
-    diagnostics.add_argument("--codex", action="store_true", help="Consultar la cuenta y el cupo de Codex Plus")
+    mode = diagnostics.add_mutually_exclusive_group()
+    mode.add_argument("--mode", choices=("local", "hybrid", "cloud"), default="local")
+    mode.add_argument("--codex", dest="mode", action="store_const", const="hybrid",
+                      help="Equivalente a --mode hybrid")
     args = parser.parse_args()
     if args.command == "doctor":
         from .diagnostics import check_environment
-        report = check_environment(args.endpoint, args.model, args.codex)
+        report = check_environment(args.endpoint, args.model, args.mode)
         print(json.dumps(report, indent=2, ensure_ascii=False))
         return 0 if all(check["ok"] for check in report.values()) else 1
     journal = Journal(args.state_dir.resolve())
