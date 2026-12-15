@@ -196,3 +196,5 @@ La comparación de selección manual y automática se puede repetir con `py -3.1
 Antes de lanzar una tarea desde Codex, `ahdh.cmd doctor` comprueba Git y si el modelo configurado está disponible en Ollama local. Indica `--endpoint` o `--model` si usas otros valores. Añade `--codex` para consultar la cuenta Plus y el cupo incluido. El diagnóstico devuelve JSON y un código distinto de cero si alguna comprobación falla. La consulta no ejecuta inferencia ni crea un diario de tareas.
 
 Usa `doctor --mode cloud` si la tarea será exclusivamente con Codex Plus. En ese modo, el diagnóstico puede pasar con Ollama apagado. Para comprobar ambos servicios usa `doctor --mode hybrid`.
+
+Antes de lanzar una tarea desde Codex, usa `ahdh.cmd preview RUTA_AL_MANIFIESTO` para consultar la revisión, el alcance editable, el contexto estructural y los controles seleccionados. La vista previa muestra el enrutamiento que corresponde al estado actual. Una tarea posterior vuelve a resolver la decisión al encolarse. La búsqueda semántica, cuando se configura, se ejecuta durante la tarea.

@@ -73,7 +73,8 @@ class ProjectsTests(unittest.TestCase):
             self.task(verification_profile="full")
 
     def test_routes_verification_by_editable_path_and_keeps_default_for_unmatched(self):
-        from ahdh.lifecycle import prepare
+        from ahdh.lifecycle import prepare, preview_task
+        from ahdh.scheduler import tasks
 
         repo = self.root / "repo"
         (repo / "src").mkdir()
@@ -91,9 +92,16 @@ class ProjectsTests(unittest.TestCase):
             "verification_paths": {"fee": ["src", "consumer.py"], "integration": ["integration.py"]},
         }, self.root)
         journal = Journal(self.root / "state")
-        scoped = prepare(self.task(symbols=["calculate"]), journal)
+        task = self.task(symbols=["calculate"])
+        preview = preview_task(task, journal)
+        self.assertEqual(preview["editable"], ["src/fee.py"])
+        self.assertEqual(tasks(journal), [])
+        scoped = prepare(task, journal)
         event = journal.events(scoped)[0]
         self.assertEqual(event["task"]["verify"], command)
+        self.assertEqual(preview["revision"], event["revision"])
+        self.assertEqual(preview["verification"], event["verification"])
+        self.assertEqual(preview["verify"], [tuple(command), tuple(integration)])
         self.assertEqual(event["verification"]["profiles"], {
             "fee": ["src/fee.py", "consumer.py"], "integration": ["integration.py"],
         })

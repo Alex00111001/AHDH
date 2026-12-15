@@ -10,7 +10,7 @@ from .core import Journal, MODEL
 from .semantic import semantic_search
 from .projects import Projects
 from .metrics import format_metrics, read_metrics
-from .lifecycle import last_status, prepare, recover, request_cancel, wait_cancel
+from .lifecycle import last_status, prepare, preview_task, recover, request_cancel, wait_cancel
 from .scheduler import process_queue, tasks
 from .review import ReviewError, apply_review, load_review
 
@@ -22,6 +22,8 @@ def main():
     commands.add_parser("gui", help="Abrir la interfaz de escritorio")
     run = commands.add_parser("run", help="Preparar, verificar y guardar una propuesta de edición")
     run.add_argument("manifest", type=Path)
+    preview = commands.add_parser("preview", help="Previsualizar contexto, ruta y pruebas sin encolar")
+    preview.add_argument("manifest", type=Path)
     show = commands.add_parser("show", help="Consultar el historial y el resultado de una ejecución")
     show.add_argument("id")
     review = commands.add_parser("review", help="Mostrar el parche verificado y su huella SHA-256")
@@ -96,6 +98,10 @@ def main():
                                              database=journal.root / "context-index.sqlite"), indent=2, ensure_ascii=False))
             return 0
         projects = Projects(journal)
+        if args.command == "preview":
+            result = preview_task(projects.load_task(args.manifest.resolve()), journal)
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
         if args.command == "projects":
             print(json.dumps(projects.list(), indent=2, ensure_ascii=False))
             return 0

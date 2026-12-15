@@ -36,12 +36,13 @@ def snapshot(task):
     return {**asdict(task), "repo": str(task.repo)}
 
 
-def resolve_verification(task, journal, revision):
+def resolve_verification(task, journal, revision, context=None):
     policy = task.verification_policy
     if not policy:
         return task, None
-    context = select_context(task.repo, revision, task.files, task.symbols, task.objective,
-                             database=journal.root / "context-index.sqlite", include_consumers=True)
+    if context is None:
+        context = select_context(task.repo, revision, task.files, task.symbols, task.objective,
+                                 database=journal.root / "context-index.sqlite", include_consumers=True)
     impacted = (*context.editable, *context.consumers)
     matches = {
         name: [path for path in impacted if any(
@@ -60,6 +61,21 @@ def resolve_verification(task, journal, revision):
                    verification_policy=None), {
         "profiles": selected, "default_included": fallback, "editable": list(context.editable),
         "consumers": list(context.consumers),
+    }
+
+
+def preview_task(task, journal):
+    revision = revision_at(task.repo)
+    context = select_context(task.repo, revision, task.files, task.symbols, task.objective,
+                             database=journal.root / "context-index.sqlite",
+                             include_consumers=bool(task.verification_policy))
+    task, verification = resolve_verification(task, journal, revision, context)
+    task, routing = choose_route(task, journal, revision)
+    return {
+        "repo": str(task.repo), "revision": revision, "editor": task.editor, "routing": routing,
+        "editable": list(context.editable), "context": context.metadata, "omitted": context.omitted,
+        "semantic_scope": task.semantic_scope, "verification": verification,
+        "verify": [task.verify, *task.verify_additional],
     }
 
 
