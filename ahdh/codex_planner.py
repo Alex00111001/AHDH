@@ -100,17 +100,30 @@ def account_status(binary, env, cwd):
 
 
 def included_usage(quotas):
-    bucket = quotas.get("rateLimits") or {}
-    credits = bucket.get("credits") or {}
-    other = (quotas.get("rateLimitsByLimitId") or {}).values()
-    if credits.get("hasCredits") is not False or any(
-            (entry.get("credits") or {}).get("hasCredits") is True for entry in other):
+    if not isinstance(quotas, dict):
+        raise PlannerUnavailable("No se pudo comprobar el cupo incluido de Codex.")
+    bucket = quotas.get("rateLimits")
+    if not isinstance(bucket, dict):
+        raise PlannerUnavailable("No se pudo comprobar el cupo incluido de Codex.")
+    credits = bucket.get("credits")
+    other = quotas.get("rateLimitsByLimitId")
+    if other is None:
+        other = {}
+    if (not isinstance(credits, dict) or credits.get("hasCredits") is not False
+            or not isinstance(other, dict)):
         raise PlannerUnavailable("No se pudo confirmar una sesión sin saldo de créditos de pago.")
+    for entry in other.values():
+        if not isinstance(entry, dict):
+            raise PlannerUnavailable("No se pudo comprobar el cupo incluido de Codex.")
+        extra_credits = entry.get("credits")
+        if extra_credits is not None and (
+                not isinstance(extra_credits, dict) or extra_credits.get("hasCredits") is not False):
+            raise PlannerUnavailable("No se pudo confirmar una sesión sin saldo de créditos de pago.")
     windows = {}
     for key in ("primary", "secondary"):
         rate = bucket.get(key)
         if rate is not None:
-            used = rate.get("usedPercent")
+            used = rate.get("usedPercent") if isinstance(rate, dict) else None
             if type(used) not in (int, float) or not 0 <= used < 100:
                 raise PlannerUnavailable("El cupo incluido de Codex está agotado o no se pudo comprobar.")
             windows[key] = used
