@@ -141,3 +141,5 @@ Publicar una prueba reproducible del ciclo de vida desde el paquete de Windows. 
 - Prueba integral de la revisión 46ac379 con los controles de HEAD, índice y diff activos. MiMo produjo un parche verificado después de la cancelación desde CLI, la terminación del supervisor y la cancelación y recuperación desde GUI. Evidencia: validacion-recuperacion-controles-git.txt.
 
 - Prueba reproducible del recorrido desde Codex en `benchmarks.validate_codex_workflow`. Ejecutada con MiMo local sobre la tarea de contrato del repositorio independiente. El diario conservó la huella de la vista previa y la CLI confirmó la huella del parche en revisión. El repositorio quedó limpio y la aprobación sigue pendiente. Evidencia: validacion-flujo-codex-reproducible.json.
+
+- Primera prueba de AST JavaScript con el compilador TypeScript 6.0.3 ya instalado en una dependencia local. El analizador leyó los blobs de la revisión `ab61b42` sin ejecutar su código. Identificó la función fee, su importador local y el import de Node. Evidencia: validacion-ast-javascript.json. El prototipo está en benchmarks y aún no interviene en la selección de contexto.
