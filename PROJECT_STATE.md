@@ -89,3 +89,5 @@ Publicar una prueba reproducible del ciclo de vida desde el paquete de Windows. 
 - Prueba reproducible del paquete en `benchmarks.validate_windows_recovery`. Validada con MiMo sobre la distribución extraída `4eba9dd876cc`. Pasaron la cancelación desde CLI, la recuperación tras detener el supervisor y la cancelación y recuperación desde GUI. Evidencia: validacion-recuperacion-reproducible.txt.
 
 - Contratos de verificación y consentimiento actualizados. Se añadieron cuatro pruebas de aplicación sobre Git real: aprobación por huella y aplicación única, artefacto alterado, revisión distinta y cambio local solapado. Pasaron 19 pruebas automatizadas.
+
+- Flujo desde Codex verificado sobre el repositorio de evaluación: se invocó ahdh.cmd desde fuera de su carpeta, se ejecutó MiMo local y se consultó el parche por SHA-256. El primer intento de tarea produjo una clave adicional y fue rechazado; con el contrato de salida explícito, pasó la verificación y quedó pendiente de aprobación con el repositorio limpio. Evidencia: validacion-flujo-codex.json. El manual documenta cómo solicitar la revisión desde Codex.

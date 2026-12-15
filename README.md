@@ -180,3 +180,11 @@ Las reglas de verificación también se aplican a los módulos Python que consum
 ### Edición exclusivamente cloud
 
 Con `"editor": "codex-plus"` y `"allow_cloud_source": true` puedes autorizar el envío del contexto de código seleccionado al CLI oficial de Codex. Estas opciones se configuran en el manifiesto directo o en el perfil guardado del proyecto. Usa `"planner": "local"` y omite `semantic_scope` en este modo. AHDH comprueba la sesión Plus, el cupo incluido y la ausencia de créditos de pago antes de cada llamada. La verificación, el parche y la aprobación se gestionan en el equipo local; la columna Codex registra el consumo de edición.
+
+### Usar AHDH desde Codex
+
+Abre en Codex el repositorio que quieres trabajar y señala el manifiesto de AHDH o indica el proyecto, objetivo, archivos o símbolos y los controles de verificación. Por ejemplo:
+
+> Ejecuta esta tarea con AHDH en modo local. Muéstrame el resultado de las pruebas, el parche y su SHA-256. Espera mi aprobación antes de aplicarlo.
+
+Codex puede invocar `C:\dev\AHDH\ahdh.cmd` desde el repositorio que tengas abierto. Usa el mismo `--state-dir` para ejecutar, consultar y aprobar. Para una tarea aprobada, indica el identificador de ejecución y la huella que revisaste. AHDH comprueba la huella y la revisión Git antes de aplicar. El modo local usa MiMo para editar; el planificador remoto y el envío de código tienen autorizaciones separadas en el manifiesto o perfil.
