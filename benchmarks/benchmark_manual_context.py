@@ -1,0 +1,66 @@
+"""Compare explicit manual context with AHDH selection for one editing attempt."""
+
+import argparse
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import perf_counter
+
+from ahdh.context import select_context
+from ahdh.core import Ollama, apply_proposal, verify
+from ahdh.repository import git
+
+
+def evaluate(repo, revision, client, model, case, files):
+    started = perf_counter()
+    with TemporaryDirectory(prefix="ahdh-context-pair-") as directory:
+        checkout = Path(directory) / "checkout"
+        git(repo, "clone", "--no-local", "--no-checkout", "--", str(repo), str(checkout))
+        git(checkout, "checkout", "--detach", revision)
+        args = ["py.exe", "-3.12", "-B", "-m", "tests.check_cases", case["case"]]
+        baseline, _ = verify(checkout, args)
+        request_started = perf_counter()
+        edits, usage = client.propose(case["objective"], files, case["files"], model)
+        generation_seconds = perf_counter() - request_started
+        apply_proposal(checkout, {path: files[path] for path in case["files"]}, edits)
+        result, diagnostic = verify(checkout, args)
+    return {
+        "source_bytes": sum(len(content.encode()) for content in files.values()),
+        "files": sorted(files), "baseline_exit": baseline, "verification_exit": result,
+        "verification_output": diagnostic, "generation_seconds": generation_seconds,
+        "total_seconds": perf_counter() - started, "usage": usage,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("repo", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--case", required=True)
+    parser.add_argument("--read", action="append", default=[], help="Additional manually selected read-only file")
+    parser.add_argument("--endpoint", default="http://127.0.0.1:11434")
+    parser.add_argument("--model", default="mimo-v2.6:9b")
+    args = parser.parse_args()
+    repo = args.repo.resolve(strict=True)
+    revision = git(repo, "rev-parse", "HEAD").stdout.decode().strip()
+    cases = json.loads(git(repo, "show", f"{revision}:cases.json").stdout.decode("utf-8-sig"))
+    case = next((case for case in cases if case["case"] == args.case), None)
+    if case is None:
+        parser.error("Unknown case")
+    paths = dict.fromkeys([*case["files"], *args.read])
+    manual = {path: git(repo, "show", f"{revision}:{path}").stdout.decode("utf-8") for path in paths}
+    automatic = select_context(repo, revision, tuple(case["files"]), (), case["objective"]).files
+    client = Ollama(args.endpoint, args.model)
+    model = client.local_model()
+    client.request("/api/generate", {
+        "model": args.model, "prompt": "Ready", "stream": False, "think": False,
+        "options": {"num_ctx": 8192, "num_predict": 1},
+    })
+    results = {name: evaluate(repo, revision, client, model, case, files)
+               for name, files in (("manual", manual), ("ahdh", automatic))}
+    with args.output.open("x", encoding="utf-8") as file:
+        json.dump({"revision": revision, "case": case["case"], "results": results}, file, indent=2)
+
+
+if __name__ == "__main__":
+    main()
