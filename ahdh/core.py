@@ -286,14 +286,18 @@ def verify(checkout, args):
         return run.returncode, output.read(MAX_VERIFICATION_BYTES).decode("utf-8", errors="replace")
 
 
-def verify_task(checkout, task, record, attempt):
-    if not task.verify_additional:
-        return verify(checkout, task.verify)
+def verify_task(checkout, task, record, attempt, revision, expected_patch=b""):
+    commands = (task.verify, *task.verify_additional)
     outputs = []
-    for index, command in enumerate((task.verify, *task.verify_additional), 1):
+    for index, command in enumerate(commands, 1):
         clock = time.perf_counter_ns()
         status, output = verify(checkout, command)
         elapsed = time.perf_counter_ns() - clock
+        actual = git(checkout, "diff", "--no-ext-diff", "--no-textconv", "--binary", revision).stdout
+        if actual != expected_patch:
+            raise ValueError(f"El control {index} modificó archivos versionados durante las pruebas.")
+        if len(commands) == 1:
+            return status, output
         record("verification_check", attempt=attempt, number=index, exit_code=status, elapsed_ns=elapsed)
         outputs.append(f"Check {index} (exit {status})\n{output}")
         if status:
@@ -343,7 +347,7 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
             git(Path(scratch), "clone", "--no-local", "--no-checkout", "--", str(task.repo), str(checkout))
             git(checkout, "checkout", "--detach", revision)
             clock = time.perf_counter_ns()
-            before, baseline_log = verify_task(checkout, task, event, 0)
+            before, baseline_log = verify_task(checkout, task, event, 0, revision)
             event("baseline", exit_code=before, output=baseline_log, elapsed_ns=time.perf_counter_ns() - clock)
             editor = Ollama(task.endpoint, task.model) if task.editor == "ollama" else None
             model = editor.local_model() if editor else None
@@ -420,11 +424,8 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
                     continue
                 event("candidate", attempt=number, sha256=digest(patch))
                 clock = time.perf_counter_ns()
-                after, output = verify_task(attempt_dir, task, event, number)
+                after, output = verify_task(attempt_dir, task, event, number, revision, patch)
                 verify_ns = time.perf_counter_ns() - clock
-                confirmed = git(attempt_dir, "diff", "--no-ext-diff", "--no-textconv", "--binary", revision).stdout
-                if confirmed != patch:
-                    raise ValueError("El verificador modificó archivos versionados durante las pruebas.")
                 event("attempt_verification", attempt=number, exit_code=after, output=output,
                       elapsed_ns=verify_ns)
                 if after == 0 or number == task.max_attempts:
