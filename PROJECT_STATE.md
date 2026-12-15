@@ -125,3 +125,5 @@ Publicar una prueba reproducible del ciclo de vida desde el paquete de Windows. 
 - La vista previa muestra el objetivo, el modelo de edición y el límite de intentos. Una prueba con Git y SQLite reales cambió el comando de verificación del perfil sin cambiar HEAD y comprobó que la huella anterior deja la cola vacía. Pasaron 27 pruebas automatizadas.
 
 - El lanzador Windows activa UTF-8 para conservar tildes y otros caracteres cuando Codex captura la salida. Se comprobó la ayuda redirigida sin variables Python de codificación.
+
+- Publicado el [informe de validación](docs/informe-validacion.md) con los resultados reproducibles, revisiones y límites de la evidencia de Windows, Codex y la evaluación independiente.

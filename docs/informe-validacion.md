@@ -1,0 +1,25 @@
+# Informe de validación de AHDH
+
+El paquete Windows `87a3c07046d3` está verificado para pruebas controladas. La entrega de la misión completa sigue abierta según los criterios de [requisitos](requisitos.md) y el [estado vivo](../PROJECT_STATE.md).
+
+| Capacidad | Evidencia y alcance |
+|---|---|
+| Distribución | Dos compilaciones de `87a3c07046d3` produjeron el mismo SHA-256. Desde una extracción nueva se ejecutaron 25 pruebas y se verificó el diagnóstico de Codex Plus. El código posterior incluye mejoras de vista previa y del lanzador. |
+| Flujo desde Codex | En el ensayo de una edición local del contrato Python, la vista de revisión mostró el parche y su SHA-256, y el repositorio quedó limpio. |
+| Aprobación y recuperación | La suite de Git comprobó rechazo por revisión distinta, huella alterada y cambios locales solapados. El ensayo del paquete cubrió cancelación desde CLI y GUI, terminación del supervisor y recuperación hasta obtener otro parche verificado. |
+| Persistencia | Desde una copia del estado se consultó la misma cola y se recuperó el mismo parche con la misma huella. |
+| Contexto | Python dispone de símbolos, imports, fragmentos, caché y recuperación semántica. En Django, la selección estructural sin inferencia recuperó 1/6 referencias entre los tres primeros resultados y la clasificación con MiMo obtuvo 4/6 en la sesión comparativa. |
+| Otros lenguajes | El caso JavaScript usó un archivo explícito y verificación Node. Los modos híbrido y Codex Plus pasaron y el local agotó dos intentos. La resolución de símbolos e imports sigue centrada en Python. |
+| Coste | Las llamadas remotas verificadas usaron el cupo incluido de ChatGPT Plus. El modo local opera mediante Ollama y la política de cuota bloquea la inferencia de Codex si el cupo permitido no se puede comprobar. |
+
+## Resultados de evaluación
+
+- El piloto pareado local e híbrido obtuvo 32/32 parches verificados. La diferencia mediana híbrido menos local fue de 6,94 s en frío y 7,09 s con MiMo cargado.
+- La pasada completa de seis tareas obtuvo 5/6 local, 4/6 híbrido y 6/6 solo Codex Plus. Los tiempos activos medianos fueron 11,71 s, 17,13 s y 10,55 s respectivamente. Se ejecutó cada tarea una vez por modo.
+- En dos pares para generación de pruebas, la selección automática redujo de 333 a 196 los tokens de entrada por llamada frente a una selección manual explícita, con cuatro parches verificados. La diferencia de tiempo cambió de sentido al alternar el orden. El ensayo aísla el contexto de una tarea.
+
+Los artefactos `comparacion-modos.md`, `benchmark-seis-cupo-resumen.json`, `benchmark-contexto-orden-alterno.json`, `validacion-flujo-codex.json`, `validacion-paquete-doctor.json` y `validacion-recuperacion-87a3c07.txt` se conservan en las salidas del chat. El repositorio de evaluación independiente puede clonarse desde `ahdh-evaluation-javascript.bundle`. Los comandos de reproducción están en el [manual](../README.md) y en la [guía de instalación](instalacion.md).
+
+## Criterios pendientes
+
+Quedan la comparación con un flujo convencional completo, la evaluación de Aider y de embeddings con un modelo real, la cobertura estructural de otros lenguajes y la revisión integral de seguridad. Las pruebas publicadas miden escenarios concretos y las conclusiones de rendimiento se limitan a esas muestras.
