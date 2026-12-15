@@ -6,7 +6,7 @@ Fase actual: validación tecnológica e implementación por dependencias. La mis
 |---|---|---|
 | AHDH-00 | Inventario y herramientas | Windows, GPU y modelos locales medidos. Aider y RepoMap están documentados y siguen pendientes de una comparación directa. |
 | AHDH-01 | Arquitectura | Existen la [arquitectura](docs/arquitectura.md), los [contratos y el modelo inicial de amenazas](docs/contratos.md) y el [registro de decisiones](docs/decisiones.md). Falta reconciliarlos con la implementación final y cerrar la revisión de seguridad. |
-| AHDH-02 | Interfaces y ciclo de vida | CLI y ventana propia comparten cola, perfiles, historial y aprobación por huella y revisión. El paquete `4eba9dd876cc` pasó cancelación, recuperación tras interrupción y lectura del respaldo. La integración con la interfaz de ChatGPT o Codex que desea el usuario queda por concretar. |
+| AHDH-02 | Interfaces y ciclo de vida | CLI y ventana propia comparten cola, perfiles, historial y aprobación por huella y revisión. El paquete `4eba9dd876cc` pasó cancelación, recuperación tras interrupción y lectura del respaldo. El usuario eligió Codex como interfaz de uso. Queda verificar y documentar el flujo de invocación desde Codex. |
 | AHDH-03 | Contexto | Python, símbolos, imports, fragmentos, deduplicación, caché incremental y recuperación con MiMo verificados. Django aporta evidencia en 159 040 líneas. Faltan la cobertura representativa multilenguaje y la comparación con embeddings y RepoMap. |
 | AHDH-04 | Ejecución | Modos MiMo local, híbrido y Codex Plus verificados en CLI y GUI. El enrutamiento adaptativo con consentimiento se verificó con inferencia real. Falta validarlo con una muestra representativa de decisiones. |
 | AHDH-05 | Verificación y observabilidad | Perfiles, selección por rutas y consumidores Python, reintentos y métricas de tiempo, tokens y memoria están operativos. Falta ampliar los escenarios de riesgo y medir calidad y regresiones sistemáticamente. |
@@ -17,7 +17,7 @@ La Definición de Terminado sigue abierta. La suite del commit `5f6f117` pasó s
 
 ## Siguiente unidad
 
-Publicar una prueba reproducible del ciclo de vida desde el paquete de Windows. Mantener separada la decisión sobre la interfaz de ChatGPT o Codex. Completar la comparación con el flujo convencional y evaluar nuevas opciones de contexto con el mismo corpus antes de adoptar dependencias.
+Publicar una prueba reproducible del ciclo de vida desde el paquete de Windows. Verificar el flujo de uso desde Codex. Completar la comparación con el flujo convencional y evaluar nuevas opciones de contexto con el mismo corpus antes de adoptar dependencias.
 
 ## Checkpoints
 
@@ -87,3 +87,5 @@ Publicar una prueba reproducible del ciclo de vida desde el paquete de Windows. 
 - Respaldo y restauración probados con una copia del estado de la evaluación del paquete `4eba9dd876cc`. El paquete leyó los mismos estados de cola (cancelada y en revisión), y devolvió el mismo parche con la misma huella al leer el respaldo desde otra ruta. Se documentó la comprobación en el manual de instalación. Evidencia: validacion-respaldo-estado.json.
 
 - Prueba reproducible del paquete en `benchmarks.validate_windows_recovery`. Validada con MiMo sobre la distribución extraída `4eba9dd876cc`. Pasaron la cancelación desde CLI, la recuperación tras detener el supervisor y la cancelación y recuperación desde GUI. Evidencia: validacion-recuperacion-reproducible.txt.
+
+- Contratos de verificación y consentimiento actualizados. Se añadieron cuatro pruebas de aplicación sobre Git real: aprobación por huella y aplicación única, artefacto alterado, revisión distinta y cambio local solapado. Pasaron 19 pruebas automatizadas.
