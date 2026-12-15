@@ -17,6 +17,7 @@ import time
 
 
 from .context_index import metadata_for
+from .web_index import web_modules
 
 from .repository import blob_batch, digest, git, validate_path
 
@@ -314,6 +315,14 @@ def select_context(repo, revision, explicit, symbols, objective, database=None, 
 
     modules, by_module, by_symbol = python_index(entries, analysis)
 
+    for name, row, dependencies in web_modules(repo, tracked, MAX_ANALYSIS_BYTES, IGNORED):
+        alias = "web:" + name
+        modules[name] = Module((alias,), False, [(0, "web:" + path, ()) for path in dependencies])
+        by_module[alias].add(name)
+        for symbol in row["symbols"]:
+            by_symbol[symbol].add(name)
+            by_symbol[f"{PurePosixPath(name).stem}.{symbol}"].add(name)
+
     index_stats["elapsed_ns"] = time.perf_counter_ns() - clock
 
     requested = symbols or (() if explicit else tuple(dict.fromkeys(
@@ -330,7 +339,7 @@ def select_context(repo, revision, explicit, symbols, objective, database=None, 
 
         if not candidates:
 
-            raise ValueError(f"Símbolo no encontrado en los archivos Python indexados: {symbol}")
+            raise ValueError(f"Símbolo no encontrado en los archivos indexados: {symbol}")
 
         if len(candidates) > 1:
 

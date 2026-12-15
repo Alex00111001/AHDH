@@ -204,3 +204,7 @@ Usa `run --expect-revision HASH MANIFIESTO` o `enqueue --expect-revision HASH MA
 Para exigir que el encolado coincida con la vista previa, usa `run --expect-preview HUELLA MANIFIESTO` o `enqueue --expect-preview HUELLA MANIFIESTO` con el campo `sha256` que devuelve `preview`. AHDH vuelve a calcular la huella de la tarea resuelta y la vista previa antes de encolar. Si cambió el objetivo, el alcance estructural, la revisión, el modo o los controles, genera una nueva vista previa. La búsqueda semántica se resuelve durante la ejecución.
 
 Para reproducir el recorrido de prueba desde Codex con un manifiesto de evaluación limpio, ejecuta `py -3.12 -m benchmarks.validate_codex_workflow RUTA_AHDH MANIFIESTO ESTADO_NUEVO`. El comando usa la huella de la vista previa al ejecutar y comprueba la huella del parche en la salida de `review`. El directorio de estado queda disponible para consultar el resultado. El parche queda pendiente de aprobación.
+
+### Contexto de JavaScript y TypeScript
+
+Para activar el analizador opcional, define `AHDH_TYPESCRIPT` en la sesión que ejecuta AHDH con la ruta absoluta a un `typescript.js` instalado y de confianza. AHDH utiliza Node.js para analizar los blobs de Git. Puedes declarar símbolos de nivel superior en `symbols`. Los imports y las reexportaciones estáticas relativas pueden añadir contexto de solo lectura. Los aliases de `tsconfig`, CommonJS y los imports dinámicos siguen fuera del alcance del analizador.
