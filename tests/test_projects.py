@@ -96,7 +96,7 @@ class ProjectsTests(unittest.TestCase):
         preview = preview_task(task, journal)
         self.assertEqual(preview["editable"], ["src/fee.py"])
         self.assertEqual(tasks(journal), [])
-        scoped = prepare(task, journal)
+        scoped = prepare(task, journal, expected_revision=preview["revision"])
         event = journal.events(scoped)[0]
         self.assertEqual(event["task"]["verify"], command)
         self.assertEqual(preview["revision"], event["revision"])
@@ -111,6 +111,20 @@ class ProjectsTests(unittest.TestCase):
         event = journal.events(mixed)[0]
         self.assertTrue(event["verification"]["default_included"])
         self.assertEqual(event["task"]["verify_additional"], [command, integration])
+
+    def test_stale_preview_does_not_enqueue(self):
+        from ahdh.lifecycle import prepare, revision_at
+        from ahdh.scheduler import tasks
+
+        self.registry.save(self.profile, self.root)
+        task = self.task()
+        previous = revision_at(task.repo)
+        git(task.repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+            "commit", "--allow-empty", "-qm", "Advance HEAD")
+        journal = Journal(self.root / "state")
+        with self.assertRaisesRegex(ValueError, "no coincide"):
+            prepare(task, journal, expected_revision=previous)
+        self.assertEqual(tasks(journal), [])
 
     def test_auto_escalates_only_after_matching_local_failure_and_consent(self):
         from ahdh.lifecycle import prepare, recover

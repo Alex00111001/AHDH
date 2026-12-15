@@ -198,3 +198,5 @@ Antes de lanzar una tarea desde Codex, `ahdh.cmd doctor` comprueba Git y si el m
 Usa `doctor --mode cloud` si la tarea será exclusivamente con Codex Plus. En ese modo, el diagnóstico puede pasar con Ollama apagado. Para comprobar ambos servicios usa `doctor --mode hybrid`.
 
 Antes de lanzar una tarea desde Codex, usa `ahdh.cmd preview RUTA_AL_MANIFIESTO` para consultar la revisión, el alcance editable, el contexto estructural y los controles seleccionados. La vista previa muestra el enrutamiento que corresponde al estado actual. Una tarea posterior vuelve a resolver la decisión al encolarse. La búsqueda semántica, cuando se configura, se ejecuta durante la tarea.
+
+Usa `run --expect-revision HASH MANIFIESTO` o `enqueue --expect-revision HASH MANIFIESTO` con la revisión completa que devuelve la vista previa. Si HEAD cambió, AHDH rechaza la tarea antes de encolarla. La selección de reglas y el enrutamiento siguen evaluándose con la configuración y el historial vigentes al encolar.

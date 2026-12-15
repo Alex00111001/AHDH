@@ -79,8 +79,10 @@ def preview_task(task, journal):
     }
 
 
-def prepare(task, journal, previous=None):
+def prepare(task, journal, previous=None, *, expected_revision=None):
     revision = revision_at(task.repo)
+    if expected_revision is not None and revision != expected_revision:
+        raise ValueError(f"La revisión Git no coincide con la vista previa; HEAD está en {revision}.")
     if previous and revision != previous["revision"]:
         raise ValueError("La revisión Git cambió. Crea una tarea nueva para el HEAD actual.")
     if previous:
