@@ -71,7 +71,9 @@ def resolve_preview(task, journal, revision):
     task, verification = resolve_verification(task, journal, revision, context)
     task, routing = choose_route(task, journal, revision)
     preview = {
-        "repo": str(task.repo), "revision": revision, "editor": task.editor, "routing": routing,
+        "repo": str(task.repo), "revision": revision, "objective": task.objective,
+        "editor": task.editor, "routing": routing, "max_attempts": task.max_attempts,
+        "model": task.model if task.editor == "ollama" else "codex-plus",
         "editable": list(context.editable), "context": context.metadata, "omitted": context.omitted,
         "semantic_scope": task.semantic_scope, "verification": verification,
         "verify": [task.verify, *task.verify_additional],

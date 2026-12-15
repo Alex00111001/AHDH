@@ -131,6 +131,26 @@ class ProjectsTests(unittest.TestCase):
             prepare(task, journal, expected_revision=previous)
         self.assertEqual(tasks(journal), [])
 
+    def test_preview_fingerprint_rejects_modified_verifier_on_same_revision(self):
+        from ahdh.lifecycle import prepare, preview_task
+        from ahdh.scheduler import tasks
+
+        repo = self.root / "repo"
+        (repo / "rate.py").write_text("RATE = 5\n", encoding="utf-8")
+        git(repo, "add", "rate.py")
+        git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+            "commit", "-qm", "Add rate")
+        journal = Journal(self.root / "state")
+        self.registry.save(self.profile, self.root)
+        prior = preview_task(self.task(files=["rate.py"]), journal)
+        self.assertEqual(prior["objective"], "Fix issue")
+        self.registry.save({**self.profile, "verify": ["py.exe", "other.py"]}, self.root, replace=True)
+        changed = self.task(files=["rate.py"])
+        self.assertEqual(preview_task(changed, journal)["revision"], prior["revision"])
+        with self.assertRaisesRegex(ValueError, "ya no coincide"):
+            prepare(changed, journal, expected_preview=prior["sha256"])
+        self.assertEqual(tasks(journal), [])
+
     def test_auto_escalates_only_after_matching_local_failure_and_consent(self):
         from ahdh.lifecycle import prepare, recover
 

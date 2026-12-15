@@ -121,3 +121,5 @@ Publicar una prueba reproducible del ciclo de vida desde el paquete de Windows. 
 - La CLI admite `--expect-revision` al encolar o ejecutar. Se verificó el rechazo sin encolado cuando la revisión esperada no coincide y la retención del commit correcto cuando coincide. Pasaron 26 pruebas automatizadas. Evidencia: validacion-vista-previa-revision.json.
 
 - Protección de la vista previa en CLI mediante `--expect-preview`. La huella cubre la tarea resuelta, la revisión Git, el contexto estructural, las pruebas y el enrutamiento. El ensayo CLI rechazó un objetivo modificado sobre el mismo commit y dejó la cola vacía. Con el objetivo original, la tarea se encoló y el diario conservó la huella. Evidencia: validacion-vista-previa-huella.json.
+
+- La vista previa muestra el objetivo, el modelo de edición y el límite de intentos. Una prueba con Git y SQLite reales cambió el comando de verificación del perfil sin cambiar HEAD y comprobó que la huella anterior deja la cola vacía. Pasaron 27 pruebas automatizadas.
