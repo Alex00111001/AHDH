@@ -7,6 +7,7 @@ from pathlib import Path
 from time import perf_counter
 
 from ahdh.repository import git
+from benchmarks.benchmark_contexto_literal import literal_search
 from ahdh.semantic import semantic_search
 
 CASES = (
@@ -24,6 +25,7 @@ def main():
     parser.add_argument("repo", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--endpoint", default="http://127.0.0.1:11434")
+    parser.add_argument("--literal", action="store_true", help="Measure the literal baseline in the same run")
     parser.add_argument("--model", default="mimo-v2.6:9b")
     args = parser.parse_args()
     repo = args.repo.resolve(strict=True)
@@ -39,13 +41,20 @@ def evaluate(args, repo, revision, database):
     cases = []
     for query, expected in CASES:
         git(repo, "cat-file", "-e", f"{revision}:{expected}")
+        baseline = {}
+        if args.literal:
+            start = perf_counter()
+            paths = literal_search(repo, revision, query)
+            baseline = {"literal": {"results": paths, "hit_at_3": expected in paths,
+                                    "seconds": round(perf_counter() - start, 3)}}
         start = perf_counter()
         result = semantic_search(repo, query, "django", args.endpoint, args.model, 3, revision=revision,
                                  database=database)
         rank = next((index for index, name in enumerate(result["results"], 1) if name == expected), None)
         cases.append({
             "query": query, "expected": expected, "rank": rank,
-            "seconds": round(perf_counter() - start, 3), **result,
+            "seconds": round(perf_counter() - start, 3), **result, **baseline,
+            "shortlist_hit_at_3": expected in result["catalog"][:3],
         })
     return cases
 
