@@ -123,3 +123,5 @@ Publicar una prueba reproducible del ciclo de vida desde el paquete de Windows. 
 - Protección de la vista previa en CLI mediante `--expect-preview`. La huella cubre la tarea resuelta, la revisión Git, el contexto estructural, las pruebas y el enrutamiento. El ensayo CLI rechazó un objetivo modificado sobre el mismo commit y dejó la cola vacía. Con el objetivo original, la tarea se encoló y el diario conservó la huella. Evidencia: validacion-vista-previa-huella.json.
 
 - La vista previa muestra el objetivo, el modelo de edición y el límite de intentos. Una prueba con Git y SQLite reales cambió el comando de verificación del perfil sin cambiar HEAD y comprobó que la huella anterior deja la cola vacía. Pasaron 27 pruebas automatizadas.
+
+- El lanzador Windows activa UTF-8 para conservar tildes y otros caracteres cuando Codex captura la salida. Se comprobó la ayuda redirigida sin variables Python de codificación.
