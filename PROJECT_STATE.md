@@ -127,3 +127,5 @@ Publicar una prueba reproducible del ciclo de vida desde el paquete de Windows. 
 - El lanzador Windows activa UTF-8 para conservar tildes y otros caracteres cuando Codex captura la salida. Se comprobó la ayuda redirigida sin variables Python de codificación.
 
 - Publicado el [informe de validación](docs/informe-validacion.md) con los resultados reproducibles, revisiones y límites de la evidencia de Windows, Codex y la evaluación independiente.
+
+- Paquete Windows `d8871c5d8843` construido y extraído en una ruta con espacios. Desde la copia, la CLI generó la vista previa con huella con la cola vacía y pasaron 27 pruebas. Evidencia: validacion-paquete-vista-previa.json.
