@@ -177,6 +177,11 @@ class ProjectsTests(unittest.TestCase):
 
         recovered = recover(journal, local)
         self.assertEqual(journal.events(recovered)[0]["task"]["planner"], "local")
+        self.assertEqual(recover(journal, local), recovered)
+        journal.record(recovered, "verification_failed")
+        subsequent = recover(journal, local)
+        self.assertNotEqual(subsequent, recovered)
+        self.assertEqual(journal.events(subsequent)[0]["recovered_from"], local)
 
         self.registry.save({**config, "allow_cloud": False}, self.root, replace=True)
         _, denied = queued()

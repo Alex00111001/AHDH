@@ -129,3 +129,5 @@ Publicar una prueba reproducible del ciclo de vida desde el paquete de Windows. 
 - Publicado el [informe de validación](docs/informe-validacion.md) con los resultados reproducibles, revisiones y límites de la evidencia de Windows, Codex y la evaluación independiente.
 
 - Paquete Windows `d8871c5d8843` construido y extraído en una ruta con espacios. Desde la copia, la CLI generó la vista previa con huella con la cola vacía y pasaron 27 pruebas. Evidencia: validacion-paquete-vista-previa.json.
+
+- La recuperación reutiliza una tarea ya encolada, activa o lista para revisión para el mismo origen. Una recuperación fallida permite un nuevo intento. Se comprobó con Git y SQLite reales que pedir dos veces la recuperación conserva el mismo identificador y que el fallo de ese intento permite encolar otro. Pasaron 27 pruebas automatizadas.

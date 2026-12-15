@@ -219,6 +219,18 @@ def wait_cancel(journal, run):
     raise TimeoutError("La cancelación está solicitada. Consulta el estado con show.")
 
 
+def existing_recovery(journal, run):
+    with closing(sqlite3.connect(journal.database)) as db:
+        rows = db.execute(
+            "SELECT run FROM events WHERE event = 'queued' "
+            "AND json_extract(data, '$.recovered_from') = ? ORDER BY seq DESC", (run,)
+        ).fetchall()
+    for (child,) in rows:
+        if last_status(journal.events(child)) in (None, "review"):
+            return child
+    return None
+
+
 def recover(journal, run):
     with ownership(journal, run) as acquired:
         if not acquired:
@@ -227,6 +239,12 @@ def recover(journal, run):
         original = queued_event(events)
         if not original:
             raise ValueError("La ejecución no dispone de datos de recuperación.")
+        repo = Path(original["task"]["repo"])
+        if revision_at(repo) != original["revision"]:
+            raise ValueError("La revisión Git cambió. Crea una tarea nueva para el HEAD actual.")
+        child = existing_recovery(journal, run)
+        if child is not None:
+            return child
         status = last_status(events)
         if status == "review":
             raise ValueError("La ejecución ya tiene una revisión terminada.")
@@ -234,7 +252,7 @@ def recover(journal, run):
             finish_run(journal, run, "interrupted", {})
         cleanup(journal, run)
         params = dict(original["task"])
-        params["repo"] = Path(params["repo"])
+        params["repo"] = repo
         return prepare(Task(**params), journal, previous={"run": run, "revision": original["revision"],
                                                                "routing": original.get("routing"), "verification": original.get("verification")})
 
