@@ -4,20 +4,20 @@ Fase actual: validación tecnológica e implementación por dependencias. La mis
 
 | ID | Capacidad | Estado y evidencia |
 |---|---|---|
-| AHDH-00 | Inventario, hardware y modelos | Diagnóstico Windows y mediciones de Fase 00. MiMo 9B y Qwen 4B disponibles. Falta completar la revisión comparativa de herramientas de la misión. |
-| AHDH-01 | Arquitectura | Arquitectura de referencia en [arquitectura](docs/arquitectura.md). Ampliar contratos, escenarios y modelo de amenazas conforme se cierran decisiones de tecnología. |
-| AHDH-02 | CLI, GUI y tareas | Núcleo compartido, cola persistente FIFO, aislamiento Windows de procesos, cancelación, recuperación, historial y aprobación por huella y revisión Git. Verificado en repositorios independientes. |
-| AHDH-03 | Contexto | AST Python, símbolos, imports, grafo transitivo y deduplicación verificados con MiMo. Caché SQLite incremental por blob verificada con 61.324 líneas sintéticas. Pendientes referencias, recuperación semántica y cobertura representativa multilenguaje. |
-| AHDH-04 | Ejecución | MiMo por Ollama y planificador oficial Codex Plus verificados desde CLI y GUI. Pendientes política adaptativa y alternativa cloud integral cuando pueda verificarse bajo el cupo incluido. |
-| AHDH-05 | Verificación y observabilidad | Verificador por proyecto, reintentos acotados, tiempos, tokens y comparación CLI y GUI. Pendientes pruebas afectadas por impacto, perfiles de verificación, RAM/VRAM por tarea y métricas de calidad y regresión. |
-| AHDH-06 | Comparación pareada | Cerrada para el piloto. 32/32 parches verificados al primer intento, dos tareas y cuatro pares por cada combinación de tarea y residencia de MiMo. Diferencia mediana híbrido menos local 6,94 s en frío y 7,09 s cargado. Los resultados detallados están en los artefactos comparacion-modos.md y benchmark-modos*.jsonl del chat. |
-| AHDH-07 | Producto y entrega | Pendiente. Registro de proyectos, configuración, explicaciones de enrutamiento, pruebas integrales, instalación, operación, mantenimiento y actualización. |
+| AHDH-00 | Inventario y herramientas | Windows, GPU y modelos locales medidos. Aider y RepoMap están documentados y siguen pendientes de una comparación directa. |
+| AHDH-01 | Arquitectura | Existen la [arquitectura](docs/arquitectura.md), los [contratos y el modelo inicial de amenazas](docs/contratos.md) y el [registro de decisiones](docs/decisiones.md). Falta reconciliarlos con la implementación final y cerrar la revisión de seguridad. |
+| AHDH-02 | Interfaces y ciclo de vida | CLI y ventana propia comparten cola, perfiles, historial y aprobación por huella y revisión. El paquete `4eba9dd876cc` pasó cancelación, recuperación tras interrupción y lectura del respaldo. La integración con la interfaz de ChatGPT o Codex que desea el usuario queda por concretar. |
+| AHDH-03 | Contexto | Python, símbolos, imports, fragmentos, deduplicación, caché incremental y recuperación con MiMo verificados. Django aporta evidencia en 159 040 líneas. Faltan la cobertura representativa multilenguaje y la comparación con embeddings y RepoMap. |
+| AHDH-04 | Ejecución | Modos MiMo local, híbrido y Codex Plus verificados en CLI y GUI. El enrutamiento adaptativo con consentimiento se verificó con inferencia real. Falta validarlo con una muestra representativa de decisiones. |
+| AHDH-05 | Verificación y observabilidad | Perfiles, selección por rutas y consumidores Python, reintentos y métricas de tiempo, tokens y memoria están operativos. Falta ampliar los escenarios de riesgo y medir calidad y regresiones sistemáticamente. |
+| AHDH-06 | Benchmarks | Piloto pareado de frío y caliente con 32/32 parches. Batería independiente de seis tareas, con 5/6 local, 4/6 híbrido y 6/6 cloud en una ejecución por modo. Falta comparar con el flujo convencional equivalente y evaluar la representatividad. |
+| AHDH-07 | Distribución y operación | Paquete Windows con SHA-256, [instalación y actualización](docs/instalacion.md) y [manual de uso](README.md). La prueba de respaldo conservó la cola y la huella del parche. Quedan la evidencia integral de la revisión final y el informe de entrega. |
 
-La Definición de Terminado sigue abierta. El benchmark pareado inicial sirve para validar condiciones y medir tareas pequeñas. El corpus representativo y la comparación contra un flujo convencional serán trabajos separados.
+La Definición de Terminado sigue abierta. La suite del commit `5f6f117` pasó sus 15 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
 
 ## Siguiente unidad
 
-Evaluar fragmentos de solo lectura para recuperar dependencias grandes dentro del presupuesto y añadir registro de proyectos y configuración con CLI y GUI. El siguiente paso del enrutamiento será usar historial de verificación y permiso explícito para seleccionar el planificador.
+Publicar una prueba reproducible del ciclo de vida desde el paquete de Windows. Mantener separada la decisión sobre la interfaz de ChatGPT o Codex. Completar la comparación con el flujo convencional y evaluar nuevas opciones de contexto con el mismo corpus antes de adoptar dependencias.
 
 ## Checkpoints
 
