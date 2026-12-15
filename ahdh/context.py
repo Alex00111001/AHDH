@@ -315,7 +315,7 @@ def select_context(repo, revision, explicit, symbols, objective, database=None, 
 
     modules, by_module, by_symbol = python_index(entries, analysis)
 
-    for name, row, dependencies in web_modules(repo, tracked, MAX_ANALYSIS_BYTES, IGNORED):
+    for name, row, dependencies in web_modules(repo, tracked, MAX_ANALYSIS_BYTES, IGNORED, database):
         alias = "web:" + name
         modules[name] = Module((alias,), False, [(0, "web:" + path, ()) for path in dependencies])
         by_module[alias].add(name)

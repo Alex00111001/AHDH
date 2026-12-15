@@ -46,7 +46,7 @@ def analyze(raw, name):
                                                               ast.AsyncFunctionDef)))[:3000]}
 
 
-def read_cache(db, objects):
+def read_cache(db, objects, parser=PARSER):
     if db is None:
         return {}
     db.execute(
@@ -59,7 +59,7 @@ def read_cache(db, objects):
         params = ",".join("?" for _ in delta)
         for oid, data in db.execute(
                 f"SELECT oid, metadata FROM blob_analysis WHERE parser=? AND oid IN ({params})",
-                [PARSER, *delta]):
+                [parser, *delta]):
             try:
                 entry = json.loads(data)
                 if entry is None or (
@@ -75,7 +75,7 @@ def read_cache(db, objects):
     return result
 
 
-def metadata_for(repo, entries, database=None):
+def metadata_for(repo, entries, database=None, *, parser=PARSER, analyze_batch=None):
     if not entries:
         return {}, {"paths": 0, "blobs": 0, "cache_hits": 0, "blobs_read": 0}
     unique = {oid: (name, oid, size) for name, oid, size in entries}
@@ -83,7 +83,7 @@ def metadata_for(repo, entries, database=None):
     connection = closing(sqlite3.connect(database)) if database is not None else nullcontext()
     with connection as db:
         try:
-            records = read_cache(db, keys)
+            records = read_cache(db, keys, parser)
         except sqlite3.DatabaseError:
             records = {}
             persist = False
@@ -91,12 +91,16 @@ def metadata_for(repo, entries, database=None):
             persist = db is not None
         missing = [entry for oid, entry in unique.items() if oid not in records]
         with_ids = {name: oid for name, oid, _ in missing}
-        computed = {with_ids[name]: analyze(raw, name) for name, raw in blob_batch(repo, missing)}
+        computed = {}
+        if missing:
+            blobs = blob_batch(repo, missing)
+            findings = ((name, analyze(raw, name)) for name, raw in blobs) if analyze_batch is None else analyze_batch(blobs)
+            computed = {with_ids[name]: result for name, result in findings}
         if persist and computed:
             try:
                 with db:
                     db.executemany("INSERT OR REPLACE INTO blob_analysis (parser, oid, metadata) VALUES (?, ?, ?)",
-                                   ((PARSER, oid.decode(), json.dumps(value, separators=(",", ":"), ensure_ascii=False))
+                                   ((parser, oid.decode(), json.dumps(value, separators=(",", ":"), ensure_ascii=False))
                                     for oid, value in computed.items()))
             except sqlite3.DatabaseError:
                 persist = False
