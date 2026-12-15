@@ -34,3 +34,13 @@ El ZIP se construye a partir del commit indicado y tiene un comprobante SHA-256.
 Cierra AHDH y asegúrate de que la cola ha terminado o se ha cancelado antes de copiar la carpeta de estado. Copia la carpeta completa, incluidos `history.sqlite` y `artifacts`, en una ruta nueva. Los repositorios de los proyectos se respaldan por separado y las revisiones registradas siguen apuntando a sus rutas originales.
 
 Arranca el ejecutable con `--state-dir` apuntando a la copia. Comprueba `queue` y `projects`. Si hay un parche pendiente, consulta `review ID` y compara la huella SHA-256 con la del estado original. Antes de reanudar la cola desde una copia, comprueba qué cambios llegaron al repositorio después de crear el respaldo.
+
+## Repetir la prueba de recuperación
+
+Desde una copia Git del producto, indica la ruta de un paquete extraído y una carpeta para conservar la evidencia:
+
+```powershell
+py -3.12 -m benchmarks.validate_windows_recovery 'C:\Apps\AHDH' 'C:\Datos\AHDH-evidencias'
+```
+
+La prueba necesita Ollama y MiMo disponibles localmente. Abre un servicio de prueba en un puerto local y crea repositorios sintéticos. La ejecución comprueba cancelación desde CLI y GUI, terminación del supervisor, cierre de procesos descendientes y recuperación hasta obtener un parche verificado. Cierra el resto de ejecuciones de AHDH antes de iniciarla, ya que el turno de ejecución se comparte en Windows.
