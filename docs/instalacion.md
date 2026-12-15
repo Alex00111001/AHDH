@@ -28,3 +28,9 @@ En una copia Git del producto:
 ```
 
 El ZIP se construye a partir del commit indicado y tiene un comprobante SHA-256. El estado operativo, los resultados y las credenciales se gestionan fuera del paquete.
+
+## Comprobar un respaldo
+
+Cierra AHDH y asegúrate de que la cola ha terminado o se ha cancelado antes de copiar la carpeta de estado. Copia la carpeta completa, incluidos `history.sqlite` y `artifacts`, en una ruta nueva. Los repositorios de los proyectos se respaldan por separado y las revisiones registradas siguen apuntando a sus rutas originales.
+
+Arranca el ejecutable con `--state-dir` apuntando a la copia. Comprueba `queue` y `projects`. Si hay un parche pendiente, consulta `review ID` y compara la huella SHA-256 con la del estado original. Antes de reanudar la cola desde una copia, comprueba qué cambios llegaron al repositorio después de crear el respaldo.
