@@ -111,3 +111,5 @@ Publicar una prueba reproducible del ciclo de vida desde el paquete de Windows. 
 - Diagnóstico de disponibilidad `ahdh doctor`. Se comprobó Git/Python, MiMo disponible en Ollama y la cuenta Plus sin saldo de pago mediante consultas sin inferencia. También se verificó la salida de fallo cuando el puerto Ollama estaba cerrado y que el diagnóstico no crea el directorio de estado de la tarea. Pasaron 23 pruebas automatizadas. Evidencia: validacion-doctor-ahdh.json.
 
 - Diagnóstico por modo en CLI. En cloud se consulta la cuenta Plus sin exigir Ollama; en local no se consulta Codex; en híbrido se comprueban ambos. Se verificó el modo cloud en vivo con el puerto Ollama cerrado. Pasaron 25 pruebas automatizadas.
+
+- Paquete Windows `87a3c07046d3` publicado para validación. Dos compilaciones del mismo commit produjeron ZIP idénticos por SHA-256. En una extracción nueva con espacios en la ruta pasaron 25 pruebas, el diagnóstico de Codex Plus con Ollama apagado y los tres escenarios reproducibles de cancelación y recuperación al usar MiMo local. Evidencias: validacion-paquete-doctor.json y validacion-recuperacion-87a3c07.txt.
