@@ -17,7 +17,7 @@ def evaluate(repo, revision, client, model, case, files):
         checkout = Path(directory) / "checkout"
         git(repo, "clone", "--no-local", "--no-checkout", "--", str(repo), str(checkout))
         git(checkout, "checkout", "--detach", revision)
-        args = ["py.exe", "-3.12", "-B", "-m", "tests.check_cases", case["case"]]
+        args = case.get("verify", ["py.exe", "-3.12", "-B", "-m", "tests.check_cases", case["case"]])
         baseline, _ = verify(checkout, args)
         request_started = perf_counter()
         edits, usage = client.propose(case["objective"], files, case["files"], model)
@@ -38,7 +38,10 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--case", required=True)
     parser.add_argument("--pairs", type=int, default=1)
-    parser.add_argument("--read", action="append", default=[], help="Additional manually selected read-only file")
+    comparison = parser.add_mutually_exclusive_group()
+    comparison.add_argument("--read", action="append", default=[], help="Additional manually selected read-only file")
+    comparison.add_argument("--alternate-objective", type=Path,
+                            help="Compare equivalent objectives with identical automatically selected context")
     parser.add_argument("--endpoint", default="http://127.0.0.1:11434")
     parser.add_argument("--model", default="mimo-v2.6:9b")
     args = parser.parse_args()
@@ -61,20 +64,28 @@ def main():
         "model": args.model, "prompt": "Ready", "stream": False, "think": False,
         "options": {"num_ctx": 8192, "num_predict": 1},
     })
-    variants = (("manual", manual), ("ahdh", automatic))
+    if args.alternate_objective:
+        alternate = args.alternate_objective.read_text(encoding="utf-8-sig").strip()
+        if not alternate:
+            parser.error("The alternate objective cannot be empty")
+        variants = (("original", case, automatic), ("alternate", {**case, "objective": alternate}, automatic))
+    else:
+        variants = (("manual", case, manual), ("ahdh", case, automatic))
     pairs = []
     for index in range(args.pairs):
         order = variants if index % 2 == 0 else variants[::-1]
         results = {}
-        for name, files in order:
+        for name, variant, files in order:
             try:
-                results[name] = evaluate(repo, revision, client, model, case, files)
+                results[name] = evaluate(repo, revision, client, model, variant, files)
             except (OSError, ValueError, KeyError) as error:
                 results[name] = {"error": str(error)}
             print(f"Pair {index + 1}: {name} completed", flush=True)
-        pairs.append({"order": [name for name, _ in order], "results": results})
+        pairs.append({"order": [name for name, _, _ in order], "results": results})
     with args.output.open("x", encoding="utf-8") as file:
-        json.dump({"revision": revision, "case": case["case"], "pairs": pairs}, file, indent=2)
+        json.dump({"revision": revision, "case": case["case"],
+                   "objectives": {name: variant["objective"] for name, variant, _ in variants},
+                   "pairs": pairs}, file, indent=2)
 
 
 
