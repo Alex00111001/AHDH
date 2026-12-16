@@ -56,6 +56,14 @@ class ContextIndexTests(unittest.TestCase):
         self.assertFalse(context.metadata["shop/shipping.py"]["editable"])
         self.assertFalse(context.metadata["shop/fee.py"]["editable"])
 
+    def test_qualified_objective_selects_the_correct_same_name_definition(self):
+        (self.repo / "shop/unused.py").write_bytes(b"def shipping(cents):\n    return False\n")
+        revision = self.commit()
+        context = select_context(self.repo, revision, (), (), "Update shop.shipping.shipping.", self.db)
+        self.assertEqual(context.editable, ("shop/shipping.py",))
+        self.assertNotIn("shop/unused.py", context.files)
+        self.assertFalse(context.metadata["shop/fee.py"]["editable"])
+
     def test_reads_only_new_blobs_and_preserves_relative_imports(self):
         cold = self.select(self.base)
         self.assertEqual(list(cold.files), ["shop/shipping.py", "shop/fee.py"])

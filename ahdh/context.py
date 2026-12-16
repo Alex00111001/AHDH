@@ -328,9 +328,12 @@ def select_context(repo, revision, explicit, symbols, objective, database=None, 
 
     index_stats["elapsed_ns"] = time.perf_counter_ns() - clock
 
-    requested = symbols or (() if explicit else tuple(dict.fromkeys(
-
-        token for token in SIMPLE_NAME.findall(objective) if token in by_symbol)))
+    qualified = tuple(dict.fromkeys(
+        name for name in QUALIFIED_NAME.findall(objective) if name in by_symbol))
+    requested = symbols
+    if not requested and not explicit:
+        requested = qualified or tuple(dict.fromkeys(
+            name for name in SIMPLE_NAME.findall(objective) if name in by_symbol))
 
     reasons = {name: ["explicit"] for name in explicit}
 
@@ -389,8 +392,8 @@ def select_context(repo, revision, explicit, symbols, objective, database=None, 
         reasons.setdefault(name, []).append("read_only")
 
     if explicit:
-        for symbol in dict.fromkeys(QUALIFIED_NAME.findall(objective)):
-            candidates = by_symbol.get(symbol, ())
+        for symbol in qualified:
+            candidates = by_symbol[symbol]
             if len(candidates) == 1:
                 name = next(iter(candidates))
                 if name not in reasons:

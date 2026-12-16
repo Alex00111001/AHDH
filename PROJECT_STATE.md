@@ -313,3 +313,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - `--retain-review` conserva también un clon limpio para aplicar el parche del recorrido directo. Se comprobaron las dos aplicaciones sobre clones separados en la misma revisión, con Git en directo y con aprobación AHDH por huella en el otro. Pasaron cuatro comprobaciones en cada clon y el repositorio de origen permaneció limpio. La aplicación fue automatizada. Evidencia: validacion-aplicacion-par.json.
 
 - Informe con comandos para preparar, abrir y aprobar el par de revisión en clones separados, recogiendo los tiempos de revisión y la comprobación posterior. La prontitud de aceptación humana sigue sin medirse.
+
+- Sin alcance explícito, la inferencia de contexto da prioridad a nombres cualificados reconocidos en el objetivo. Un ensayo con dos funciones del mismo nombre confirmó el archivo correcto y la CLI seleccionó únicamente `fulfilment/pricing.py` para `fulfilment.pricing.price_cents`. Pasaron 44 pruebas.
