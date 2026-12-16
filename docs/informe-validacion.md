@@ -1,10 +1,10 @@
 # Informe de validación de AHDH
 
-El paquete Windows `c96da90b6d61` está verificado para pruebas controladas. La entrega de la misión completa sigue abierta según los criterios de [requisitos](requisitos.md) y el [estado vivo](../PROJECT_STATE.md).
+El paquete Windows `a84b6a0d0e86` está verificado para pruebas controladas. La entrega de la misión completa sigue abierta según los criterios de [requisitos](requisitos.md) y el [estado vivo](../PROJECT_STATE.md).
 
 | Capacidad | Evidencia y alcance |
 |---|---|
-| Distribución | Dos compilaciones de `c96da90b6d61` produjeron el mismo SHA-256. Desde una extracción nueva pasaron 33 pruebas y se ejecutó MiMo local con la copia independiente de evaluación. El diagnóstico de Codex Plus desde un paquete se verificó en `87a3c07046d3`. |
+| Distribución | Se verificó el SHA-256 de `a84b6a0d0e86`. Desde una extracción limpia pasaron 36 pruebas y los tres escenarios de recuperación con MiMo, con una ruta de estado corta. Evidencia en `validacion-paquete-a84b6a0.txt`. Dos compilaciones de `c96da90b6d61` produjeron el mismo SHA-256. El diagnóstico de Codex Plus desde un paquete se verificó en `87a3c07046d3`. |
 | Flujo desde Codex | En el ensayo de una edición local del contrato Python, la vista de revisión mostró el parche y su SHA-256, y el repositorio quedó limpio. |
 | Aprobación y recuperación | La suite de Git comprobó rechazo por revisión distinta, huella alterada y cambios locales solapados. El ensayo del paquete cubrió cancelación desde CLI y GUI, terminación del supervisor y recuperación hasta obtener otro parche verificado. |
 | Persistencia | Desde una copia del estado se consultó la misma cola y se recuperó el mismo parche con la misma huella. |
