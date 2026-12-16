@@ -325,3 +325,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Extracción limpia del ZIP `710fb95a9d9b`: pasaron los tres escenarios de recuperación con MiMo, con estado en ruta corta. Se verificaron cancelación CLI, cancelación GUI y terminación del supervisor, con cierre de descendientes y recuperación hasta revisión. Evidencia: validacion-recuperacion-710fb95.txt.
 
 - Prueba con una ventana Tk real y un proceso CLI que enviaron simultáneamente tareas al mismo clon con diarios separados. Las dos tareas de MiMo pasaron. La CLI se despachó 34 ms después de finalizar la GUI, con el clon limpio. Evidencia: validacion-cola-cli-gui-87b0b4d.json. Los botones de la ventana se accionaron mediante automatización.
+
+- `benchmarks.validate_concurrent_queue` reproduce la prueba mixta con `--with-gui`. Se repitieron con MiMo los escenarios CLI/GUI y CLI/CLI, ambos con dos parches verificados, ejecución sin solapamiento y repositorio limpio. Evidencias: validacion-cola-cli-gui-reproducible.json y validacion-cola-cli-repeticion.json.
