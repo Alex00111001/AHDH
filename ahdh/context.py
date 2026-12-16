@@ -333,7 +333,7 @@ def select_context(repo, revision, explicit, symbols, objective, database=None, 
     requested = symbols
     if not requested and not explicit:
         requested = qualified or tuple(dict.fromkeys(
-            name for name in SIMPLE_NAME.findall(objective) if name in by_symbol))
+            name for name in SIMPLE_NAME.findall(QUALIFIED_NAME.sub(" ", objective)) if name in by_symbol))
 
     reasons = {name: ["explicit"] for name in explicit}
 

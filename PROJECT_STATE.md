@@ -317,3 +317,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Sin alcance explícito, la inferencia de contexto da prioridad a nombres cualificados reconocidos en el objetivo. Un ensayo con dos funciones del mismo nombre confirmó el archivo correcto y la CLI seleccionó únicamente `fulfilment/pricing.py` para `fulfilment.pricing.price_cents`. Pasaron 44 pruebas.
 
 - Dos ejecuciones reales sin `files` ni `symbols` fijaron la vista previa y seleccionaron los archivos esperados para objetivos cualificados de Pricing y Contract. MiMo no superó las pruebas en dos intentos por caso. Pricing falló importes y Contract añadió un campo adicional que rompió el contrato. Ambos repositorios originales quedaron limpios. Evidencias: validacion-edicion-objetivo-cualificado.json y validacion-edicion-objetivo-cualificado-contract.json.
+
+- Un nombre cualificado no reconocido deja de aportar coincidencias por sus fragmentos al resolver el alcance sin manifiesto explícito. Se comprobó que `missing.module.shipping` no elige otra función `shipping` del repositorio. Pasaron 45 pruebas.

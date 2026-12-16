@@ -64,6 +64,10 @@ class ContextIndexTests(unittest.TestCase):
         self.assertNotIn("shop/unused.py", context.files)
         self.assertFalse(context.metadata["shop/fee.py"]["editable"])
 
+    def test_unknown_qualified_objective_does_not_select_an_unrelated_short_name(self):
+        with self.assertRaisesRegex(ValueError, "No se encontraron símbolos"):
+            select_context(self.repo, self.base, (), (), "Update missing.module.shipping.", self.db)
+
     def test_reads_only_new_blobs_and_preserves_relative_imports(self):
         cold = self.select(self.base)
         self.assertEqual(list(cold.files), ["shop/shipping.py", "shop/fee.py"])
