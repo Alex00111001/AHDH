@@ -21,7 +21,7 @@ AHDH usa Ollama local y Codex CLI autenticado con Plus. El planificador recibe o
 
 ## ADR 002 · Persistencia e índice incremental
 
-SQLite permanece como almacenamiento local y Git como identidad inmutable del trabajo. El próximo análisis estructural se cacheará por identidad del blob y versión del analizador. La resolución de rutas e imports relativos seguirá ligada a cada revisión. La caché puede reconstruirse a partir de Git y guardará metadatos de análisis. El cálculo de selección conservará trazabilidad hasta el archivo comprometido.
+SQLite permanece como almacenamiento local y Git como identidad inmutable del trabajo. El análisis estructural se almacena por identidad del blob y del analizador. TypeScript también distingue extensiones y registra la huella del compilador. La resolución de rutas e imports relativos seguirá ligada a cada revisión. La caché puede reconstruirse a partir de Git y guardará metadatos de análisis. El cálculo de selección conservará trazabilidad hasta el archivo comprometido.
 
 ## ADR 003 · Aislamiento y revisión
 

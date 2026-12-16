@@ -185,3 +185,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Las seis metas de rendimiento y evidencia de la misión se contrastaron con los informes disponibles en docs/informe-validacion.md. La batería ampliada dio 3/8 de aceptación local al primer intento. El híbrido redujo 0,84 % los tokens de entrada de Codex frente a cloud en esa muestra. La comparación de tiempo humano, trazabilidad integral y regresiones críticas permanece abierta.
 
 - Las métricas JSON exponen las lecturas previas del cupo Codex con la etapa y el indicador de saldo de pago. Se releyó el diario de una ejecución cloud real y se comprobó su lectura de edición. Pasaron 31 pruebas. Los porcentajes son observaciones de cuenta, no gasto atribuible por tarea.
+
+- Arquitectura actualizada con el flujo validado desde Codex, la vista previa protegida, el índice Python/TypeScript, las tres rutas de ejecución y la frontera de confianza del verificador. Se conservan los criterios de validación y las decisiones técnicas pendientes.
