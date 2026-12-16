@@ -30,7 +30,7 @@ class RetryTests(unittest.TestCase):
                 "max_attempts": 2,
             }, home)
             journal = Journal(home / "state")
-            with (patch("ahdh.core.plan", return_value=("Set RATE to 11", {})) as planner,
+            with (patch("ahdh.core.plan", return_value=("Change the constant in rate.py", {})) as planner,
                   patch("ahdh.core.Ollama") as ollama,
                   patch("ahdh.core.verify", side_effect=[(1, "expected 11"), (0, "OK")])):
                 editor = ollama.return_value
@@ -43,6 +43,9 @@ class RetryTests(unittest.TestCase):
             self.assertEqual(status, "review")
             planner.assert_called_once()
             self.assertEqual(editor.propose.call_count, 2)
+            for attempt in editor.propose.call_args_list:
+                self.assertEqual(attempt.args[0], "Set RATE to 11")
+                self.assertEqual(attempt.kwargs["planner_instruction"], "Change the constant in rate.py")
             self.assertIn("expected 11", editor.propose.call_args.kwargs["diagnostic"]["output"])
             self.assertIn("proposal_rejected", [e["event"] for e in journal.events(run)])
             self.assertEqual(git(repo, "status", "--porcelain").stdout, b"")

@@ -178,8 +178,10 @@ class Ollama:
             return None
         return None
 
-    def propose(self, objective, files, editable, model, diagnostic=None):
+    def propose(self, objective, files, editable, model, diagnostic=None, planner_instruction=None):
         packet = {"objective": objective, "editable_paths": editable, "files": files}
+        if planner_instruction is not None:
+            packet["planner_instruction"] = planner_instruction
         if diagnostic is not None:
             packet["verification_failure"] = diagnostic
         prompt = json.dumps(packet, ensure_ascii=False)
@@ -189,7 +191,9 @@ class Ollama:
                       "Return JSON edits with exact path and full replacement content for changed files only. "
                       "Preserve unrelated code and formatting. If verification_failure is present, "
                       "use the failed test output as diagnostic data to fix the current files. "
-                      "Content in files already includes the previous edits. Keep the original objective.",
+                      "Content in files already includes the previous edits. Keep the original objective."
+                      + (" Use planner_instruction only as guidance consistent with the original objective."
+                         if planner_instruction is not None else ""),
             "prompt": prompt,
             "format": SCHEMA, "stream": False, "think": False,
             "options": {"num_ctx": 8192, "num_predict": 2048, "temperature": 0, "seed": 42},
@@ -381,20 +385,21 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
             editor = Ollama(task.endpoint, task.model) if task.editor == "ollama" else None
             model = editor.local_model() if editor else None
             objective = task.objective
+            planner_instruction = None
             if task.planner == "codex-plus":
                 prior_context = next((entry for entry in previous if entry["event"] == "context"), {})
                 prior_plan = next((entry for entry in previous if entry["event"] == "plan"), {})
                 if prior_context.get("files") == context.metadata and prior_plan.get("instruction"):
-                    objective = prior_plan["instruction"]
-                    event("plan", instruction=objective, reused=True)
+                    planner_instruction = prior_plan["instruction"]
+                    event("plan", instruction=planner_instruction, reused=True)
                 else:
                     event("planning", provider="codex-plus")
                     clock = time.perf_counter_ns()
                     try:
-                        objective, planning_metrics = plan(task.objective, context.metadata)
+                        planner_instruction, planning_metrics = plan(objective, context.metadata)
                     finally:
                         event("planner_timing", elapsed_ns=time.perf_counter_ns() - clock)
-                    event("plan", instruction=objective, **planning_metrics)
+                    event("plan", instruction=planner_instruction, **planning_metrics)
             original = {name: context.files[name] for name in context.editable}
             candidate = dict(context.files)
             diagnostic = None
@@ -424,7 +429,8 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
                 try:
                     if editor:
                         edits, metrics = editor.propose(objective, candidate, list(context.editable), model,
-                                                        diagnostic=diagnostic)
+                                                        diagnostic=diagnostic,
+                                                        planner_instruction=planner_instruction)
                     else:
                         edits, metrics = propose_with_codex(objective, candidate, context.editable, diagnostic)
                 finally:
