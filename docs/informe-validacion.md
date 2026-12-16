@@ -1,10 +1,10 @@
 # Informe de validación de AHDH
 
-El paquete Windows `d1af5c0da4c2` está verificado para pruebas controladas. La entrega de la misión completa sigue abierta según los criterios de [requisitos](requisitos.md) y el [estado vivo](../PROJECT_STATE.md).
+El paquete Windows `17f5b0a37992` está verificado para pruebas controladas. La entrega de la misión completa sigue abierta según los criterios de [requisitos](requisitos.md) y el [estado vivo](../PROJECT_STATE.md).
 
 | Capacidad | Evidencia y alcance |
 |---|---|
-| Distribución | Dos compilaciones de `d1af5c0da4c2` dieron el mismo SHA-256. Desde una extracción limpia pasaron 40 pruebas y dos tareas de MiMo enviadas en paralelo se ejecutaron en serie. Evidencias en `validacion-paquete-d1af5c0.txt` y `validacion-paquete-cola-d1af5c0.json`. Los tres escenarios de recuperación con MiMo pasaron en `a84b6a0d0e86` con una ruta de estado corta. El diagnóstico de Codex Plus desde un paquete se verificó en `87a3c07046d3`. |
+| Distribución | Dos compilaciones de `17f5b0a37992` dieron el mismo SHA-256. Desde una extracción limpia pasaron 43 pruebas, la validación de concurrencia de MiMo y los tres escenarios de recuperación con una ruta de estado corta. Evidencias en `validacion-paquete-17f5b0a.txt` y `validacion-paquete-cola-17f5b0a.json`. El diagnóstico de Codex Plus y una inferencia híbrida se verificaron desde `d1af5c0da4c2`. |
 | Flujo desde Codex | En el ensayo de una edición local del contrato Python, la vista de revisión mostró el parche y su SHA-256, y el repositorio quedó limpio. |
 | Aprobación y recuperación | La suite de Git comprobó rechazo por revisión distinta, huella alterada y cambios locales solapados. El ensayo del paquete cubrió cancelación desde CLI y GUI, terminación del supervisor y recuperación hasta obtener otro parche verificado. |
 | Persistencia | Desde una copia del estado se consultó la misma cola y se recuperó el mismo parche con la misma huella. |
@@ -65,7 +65,7 @@ La revisión esperada de evaluación es `c750b8d`. El paquete se comprobó previ
 | Verificación automatizada integrada | Pruebas sobre base y candidato, perfiles por impacto y controles de integridad Git. | Verificado. |
 | Observabilidad | Tiempos, tokens, reintentos, memoria, estado de cupo y espera de revisión. | Verificado para las métricas publicadas. |
 | Recuperación tras interrupción | Prueba del paquete con caída del supervisor y cancelación desde CLI y GUI. | Verificado en Windows. |
-| Pruebas críticas satisfactorias | 43 pruebas automatizadas aprobadas en `6327bc2`, con ensayos reales de aprobación, concurrencia, recuperación y cuota documentados por revisión. | Parcial. Falta repetir el ensayo integral sobre el paquete de esa revisión y completar el ensayo de confinamiento. |
+| Pruebas críticas satisfactorias | 43 pruebas automatizadas, concurrencia y recuperación superadas desde el paquete `17f5b0a37992`. Los ensayos reales de aprobación y cuota se documentan por revisión. | Parcial. Falta completar el ensayo de confinamiento. |
 | Vulnerabilidades críticas conocidas resueltas | [Modelo inicial de amenazas](contratos.md#modelo-de-amenazas-inicial) y controles de edición, cuota, parche y repositorio. | Abierto. Falta la revisión integral de seguridad. |
 | Benchmarks reproducibles | Comparación pareada, informes de los tres modos y repositorio Git independiente. | Parcial. Queda la comparación de desarrollo completo. |
 | Documentación de operación y mantenimiento | [Manual](../README.md) y [guía de instalación, respaldo y actualización](instalacion.md). | Disponible. |

@@ -287,3 +287,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Enrutamiento automático real por perfil en `98e7ad0`. La primera ejecución del caso JavaScript falló en local. Al reenviar la misma tarea sobre el mismo commit, la vista previa identificó ese fallo comparable y eligió planificador Codex con el permiso guardado. El parche pasó en híbrido con una llamada a Codex y el clon quedó limpio. Evidencia: validacion-auto-js-98e7ad0.json.
 
 - Auditoría de entrega actualizada con el 62,5 % de aceptación local al primer intento en `7e3ae84`, la evidencia de enrutamiento automático y las 43 pruebas repetidas con éxito en `6327bc2`. El informe distingue las revisiones medidas de los ensayos pendientes.
+
+- Paquete `17f5b0a37992` construido dos veces con SHA-256 idéntico. En una extracción nueva pasaron 43 pruebas, dos tareas concurrentes serializadas con MiMo y recuperación tras cancelar por CLI, cancelar por GUI y terminar el supervisor. Se usó una ruta corta para el estado. Evidencias: validacion-paquete-17f5b0a.txt y validacion-paquete-cola-17f5b0a.json.
