@@ -257,3 +257,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Ensayo de concurrencia reproducible con `py -3.12 -m benchmarks.validate_concurrent_queue BUNDLE SALIDA.json`. La repetición pasó con dos procesos CLI reales y MiMo, con limpieza correcta de la carpeta temporal. Evidencia: validacion-colas-concurrentes-reproducible.json.
 
 - Paquete `d1af5c0da4c2` generado dos veces con SHA-256 idéntico. En una extracción nueva pasaron 40 pruebas y la validación de dos procesos CLI con MiMo. Evidencias: validacion-paquete-d1af5c0.txt y validacion-paquete-cola-d1af5c0.json.
+
+- Extracción limpia de `d1af5c0da4c2` con diagnóstico híbrido correcto y tarea Pricing real sobre `c750b8d`. Una llamada a Codex Plus y una a MiMo produjeron un parche verificado al primer intento. El control de cuota confirmó ausencia de créditos de pago. La vista previa quedó registrada y el clon permaneció limpio con el parche pendiente. Evidencias: validacion-doctor-d1af5c0.json, validacion-paquete-hibrido-d1af5c0.json y metricas-paquete-hibrido-d1af5c0.json.
