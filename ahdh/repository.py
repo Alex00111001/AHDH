@@ -11,7 +11,7 @@ SECRET_NAME = re.compile(r"(^|[._-])(secret[s]?|credential[s]?|token[s]?|id_rsa)
 
 def git_command(cwd, *args, preserve_eol=False):
     hooks = Path(__file__).parent / "disabled-git-hooks"
-    command = ["git", "-c", f"core.hooksPath={hooks}"]
+    command = ["git", "-c", f"core.hooksPath={hooks}", "-c", "core.longpaths=true"]
     if not preserve_eol:
         command.extend(("-c", "core.autocrlf=false"))
     return [*command, "-C", str(cwd), *args]

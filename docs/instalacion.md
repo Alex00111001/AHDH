@@ -13,7 +13,7 @@ Desde PowerShell, sustituye las rutas del ejemplo:
 & 'C:\Apps\AHDH\ahdh.cmd' --state-dir 'C:\Datos\AHDH' gui
 ```
 
-La distribución utiliza las dependencias disponibles en el equipo. La aplicación puede registrarse y consultar la cola sin una cuenta de Codex. Consulta el [manual de uso](../README.md) para añadir perfiles, encolar, cancelar, recuperar y revisar parches.
+La distribución utiliza las dependencias disponibles en el equipo. La aplicación puede registrarse y consultar la cola sin una cuenta de Codex. Usa una ruta de estado corta, como `C:\Datos\AHDH`. En rutas de estado muy anidadas, Git para Windows puede rechazar la copia de trabajo interna con `$GIT_DIR too big` incluso con rutas largas activadas. Consulta el [manual de uso](../README.md) para añadir perfiles, encolar, cancelar, recuperar y revisar parches.
 
 ## Actualizar y volver a una versión anterior
 
