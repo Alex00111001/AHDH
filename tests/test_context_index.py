@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 import tempfile
 import unittest
 
@@ -31,6 +32,20 @@ class ContextIndexTests(unittest.TestCase):
 
     def select(self, revision, symbol="shipping"):
         return select_context(self.repo, revision, (), (symbol,), "Change", self.db)
+
+    def test_missing_web_symbol_explains_optional_analyzer_and_explicit_files(self):
+        source = "rates.ts"
+        (self.repo / source).write_bytes(b"export const rate = 3;\n")
+        revision = self.commit()
+        configured = os.environ.pop("AHDH_TYPESCRIPT", None)
+        try:
+            with self.assertRaisesRegex(ValueError, "requiere AHDH_TYPESCRIPT"):
+                self.select(revision, symbol="rate")
+            context = select_context(self.repo, revision, (source,), (), "Change", self.db)
+        finally:
+            if configured is not None:
+                os.environ["AHDH_TYPESCRIPT"] = configured
+        self.assertEqual(context.editable, (source,))
 
     def test_reads_only_new_blobs_and_preserves_relative_imports(self):
         cold = self.select(self.base)

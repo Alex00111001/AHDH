@@ -20,7 +20,8 @@ class VerificationTests(unittest.TestCase):
             "OLLAMA_API_KEY": "synthetic",
             "AHDH_TEST_VALUE": "preserved",
         }
-        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, variables):
+        env = SimpleNamespace(environ={**os.environ, **variables})
+        with tempfile.TemporaryDirectory() as directory, patch("ahdh.core.os", env):
             code = (
                 "import os; "
                 f"assert not set({tuple(variables)[:-1]!r}).intersection(os.environ); "

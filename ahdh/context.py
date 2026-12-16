@@ -8,6 +8,8 @@ from collections import defaultdict, deque
 
 from dataclasses import dataclass
 
+import os
+
 from pathlib import PurePosixPath
 
 import re
@@ -17,7 +19,7 @@ import time
 
 
 from .context_index import metadata_for
-from .web_index import web_modules
+from .web_index import EXTENSIONS as WEB_EXTENSIONS, web_modules
 
 from .repository import blob_batch, digest, git, validate_path
 
@@ -339,7 +341,10 @@ def select_context(repo, revision, explicit, symbols, objective, database=None, 
 
         if not candidates:
 
-            raise ValueError(f"Símbolo no encontrado en los archivos indexados: {symbol}")
+            message = f"Símbolo no encontrado en los archivos indexados: {symbol}"
+            if not os.environ.get("AHDH_TYPESCRIPT") and any(name.endswith(WEB_EXTENSIONS) for name in tracked):
+                message += ". El índice JavaScript y TypeScript requiere AHDH_TYPESCRIPT. También puedes indicar files en lugar de symbols."
+            raise ValueError(message)
 
         if len(candidates) > 1:
 
