@@ -8,7 +8,8 @@ from time import perf_counter
 
 from ahdh.repository import git
 from benchmarks.benchmark_contexto_literal import literal_search
-from ahdh.semantic import semantic_search
+from ahdh.context_index import metadata_for
+from ahdh.semantic import search_entries, semantic_search, shortlist
 
 CASES = (
     ("Convert a duration to an ISO 8601 representation", "django/utils/duration.py"),
@@ -27,14 +28,17 @@ def main():
     parser.add_argument("--endpoint", default="http://127.0.0.1:11434")
     parser.add_argument("--literal", action="store_true", help="Measure the literal baseline in the same run")
     parser.add_argument("--model", default="mimo-v2.6:9b")
-    parser.add_argument("--no-expansion", action="store_true", help="Rank candidates without model-generated search terms")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--no-expansion", action="store_true", help="Rank candidates without model-generated search terms")
+    modes.add_argument("--structural-only", action="store_true", help="Use the structural shortlist without Ollama")
     args = parser.parse_args()
     repo = args.repo.resolve(strict=True)
     revision = git(repo, "rev-parse", "HEAD").stdout.decode().strip()
     with TemporaryDirectory(prefix="ahdh-semantic-index-") as directory:
         cases = evaluate(args, repo, revision, Path(directory) / "index.sqlite")
     with args.output.open("x", encoding="utf-8") as file:
-        json.dump({"revision": revision, "model": args.model, "expand_query": not args.no_expansion, "cases": cases,
+        json.dump({"revision": revision, "model": None if args.structural_only else args.model,
+                   "expand_query": not (args.structural_only or args.no_expansion), "cases": cases,
                    "hits_at_3": sum(case["rank"] is not None for case in cases)},
                   file, ensure_ascii=False, indent=2)
 
@@ -50,8 +54,14 @@ def evaluate(args, repo, revision, database):
             baseline = {"literal": {"results": paths, "hit_at_3": expected in paths,
                                     "seconds": round(perf_counter() - start, 3)}}
         start = perf_counter()
-        result = semantic_search(repo, query, "django", args.endpoint, args.model, 3, revision=revision,
-                                 database=database, expand_query=not args.no_expansion)
+        if args.structural_only:
+            entries = search_entries(repo, revision, "django")
+            records, index = metadata_for(repo, entries, database)
+            catalog = [entry["path"] for entry in shortlist(entries, records, query, "")]
+            result = {"results": catalog[:3], "catalog": catalog, "index": index, "calls": 0}
+        else:
+            result = semantic_search(repo, query, "django", args.endpoint, args.model, 3, revision=revision,
+                                     database=database, expand_query=not args.no_expansion)
         rank = next((index for index, name in enumerate(result["results"], 1) if name == expected), None)
         cases.append({
             "query": query, "expected": expected, "rank": rank,
