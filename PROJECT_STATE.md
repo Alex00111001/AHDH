@@ -289,3 +289,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Auditoría de entrega actualizada con el 62,5 % de aceptación local al primer intento en `7e3ae84`, la evidencia de enrutamiento automático y las 43 pruebas repetidas con éxito en `6327bc2`. El informe distingue las revisiones medidas de los ensayos pendientes.
 
 - Paquete `17f5b0a37992` construido dos veces con SHA-256 idéntico. En una extracción nueva pasaron 43 pruebas, dos tareas concurrentes serializadas con MiMo y recuperación tras cancelar por CLI, cancelar por GUI y terminar el supervisor. Se usó una ruta corta para el estado. Evidencias: validacion-paquete-17f5b0a.txt y validacion-paquete-cola-17f5b0a.json.
+
+- Batería pareada actual en producto `14a68d8` y evaluación `c750b8d`. Local e híbrido pasaron 7/8, con 4 y 7 al primer intento y medianas activas de 6,46 y 13,19 s. Local falló JavaScript y el híbrido falló Contract. El híbrido registró 127860 tokens de entrada y 594 de salida en Codex, sin créditos de pago habilitados. Cada pasada comenzó con MiMo descargado. Evidencia: benchmark-ocho-comparacion-14a68d8.json.
