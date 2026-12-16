@@ -1,0 +1,81 @@
+"""Compare a manual local editing flow with AHDH through patch verification."""
+
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from time import perf_counter
+
+from ahdh.core import Ollama, local_endpoint
+from ahdh.repository import git, validate_path
+from benchmarks.benchmark_manual_context import evaluate
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("repo", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--case", required=True)
+    parser.add_argument("--read", action="append", default=[])
+    parser.add_argument("--endpoint", default="http://127.0.0.1:11434")
+    parser.add_argument("--model", default="mimo-v2.6:9b")
+    args = parser.parse_args()
+    repo = args.repo.resolve(strict=True)
+    revision = git(repo, "rev-parse", "HEAD").stdout.decode().strip()
+    if args.output.exists() or args.output.resolve().is_relative_to(repo):
+        parser.error("Choose a new report path outside the evaluation repository")
+    if git(repo, "status", "--porcelain").stdout:
+        parser.error("The evaluation repository must be clean")
+    cases = json.loads(git(repo, "show", f"{revision}:cases.json").stdout.decode("utf-8-sig"))
+    case = next((item for item in cases if item["case"] == args.case), None)
+    if case is None:
+        parser.error("Unknown evaluation case")
+    client = Ollama(local_endpoint(args.endpoint), args.model)
+    model = client.local_model()
+    client.request("/api/generate", {
+        "model": args.model, "prompt": "Ready", "stream": False, "think": False,
+        "options": {"num_ctx": 8192, "num_predict": 1},
+    })
+    manual_started = perf_counter()
+    files = {path: git(repo, "show", f"{revision}:{path}").stdout.decode("utf-8")
+             for path in dict.fromkeys(map(validate_path, [*case["files"], *args.read]))}
+    manual = evaluate(repo, revision, client, model, case, files)
+    manual["wall_seconds"] = perf_counter() - manual_started
+    with TemporaryDirectory(prefix="ahdh-full-flow-") as directory:
+        state = Path(directory)
+        manifest = state / "task.json"
+        manifest.write_text(json.dumps({
+            "version": 1, "repo": str(repo), "objective": case["objective"], "files": case["files"],
+            "verify": case.get("verify", ["py.exe", "-3.12", "-B", "-m", "tests.check_cases", args.case]),
+            "max_attempts": 1, "endpoint": args.endpoint, "model": args.model,
+        }), encoding="utf-8")
+
+        def cli(*command, check=True):
+            result = subprocess.run(
+                [sys.executable, "-X", "utf8", "-m", "ahdh", "--state-dir", str(state), *map(str, command)],
+                capture_output=True, encoding="utf-8", timeout=240, check=check,
+            )
+            if not result.stdout:
+                raise RuntimeError(result.stderr)
+            return json.loads(result.stdout)
+
+        started = perf_counter()
+        run = cli("run", manifest, check=False)
+        wall = perf_counter() - started
+        events = cli("show", run["id"])
+        metrics = cli("metrics", "--json", run["id"])[0]
+    if git(repo, "status", "--porcelain").stdout or git(repo, "rev-parse", "HEAD").stdout.decode().strip() != revision:
+        raise RuntimeError("The evaluation repository changed")
+    baseline = next(event["exit_code"] for event in events if event["event"] == "baseline")
+    if baseline != manual["baseline_exit"]:
+        raise RuntimeError("The baseline check differs across flows")
+    with args.output.open("x", encoding="utf-8") as file:
+        json.dump({"case": args.case, "revision": revision, "manual": manual,
+                   "ahdh": {"result": run["status"], "wall_seconds": wall, "metrics": metrics}},
+                  file, indent=2)
+
+
+if __name__ == "__main__":
+    main()
