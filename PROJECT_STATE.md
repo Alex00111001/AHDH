@@ -271,3 +271,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - La búsqueda literal del benchmark de símbolos explícitos de Django consulta el commit registrado, igual que el índice estructural. Se verificó en un clon con una edición local que renombraba el símbolo de duración. Ambas búsquedas conservaron la referencia del commit. Evidencia: benchmark-django-revision-fijada.json.
 
 - Diagnóstico de confinamiento en Windows 11 Pro 26300. CIM confirmó Windows Sandbox deshabilitado, WSL informó que no está instalado y Docker no apareció en PATH. Decisiones documenta el candidato nativo, los controles de aceptación y la dependencia de habilitación para verificarlo.
+
+- El benchmark conceptual admite `--repo-map` para medir la cobertura global de un mapa Aider exportado. La prueba con un mapa sintético confirmó el reconocimiento de dos archivos versionados con separadores Windows y Unix, y el descarte de una ruta ausente. Aider sigue sin estar disponible en PATH ni en Python 3.12. La comparación con un mapa real queda pendiente.

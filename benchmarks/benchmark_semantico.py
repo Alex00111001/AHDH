@@ -28,17 +28,29 @@ def main():
     parser.add_argument("--endpoint", default="http://127.0.0.1:11434")
     parser.add_argument("--literal", action="store_true", help="Measure the literal baseline in the same run")
     parser.add_argument("--model", default="mimo-v2.6:9b")
+    parser.add_argument("--repo-map", type=Path, help="Score an exported, query-independent Aider RepoMap")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--no-expansion", action="store_true", help="Rank candidates without model-generated search terms")
     modes.add_argument("--structural-only", action="store_true", help="Use the structural shortlist without Ollama")
     args = parser.parse_args()
     repo = args.repo.resolve(strict=True)
     revision = git(repo, "rev-parse", "HEAD").stdout.decode().strip()
+    repo_map = None
+    if args.repo_map is not None:
+        content = args.repo_map.read_bytes()
+        listing = git(repo, "ls-tree", "-r", "-z", "--name-only", revision).stdout.decode()
+        tracked = set(listing.rstrip("\0").split("\0"))
+        paths = {line[:-1].replace("\\", "/") for line in content.decode("utf-8-sig").splitlines()
+                 if line.endswith(":")} & tracked
+        if not paths:
+            parser.error("The exported RepoMap contains no recognizable tracked path headers")
+        repo_map = {"files": len(paths), "bytes": len(content),
+                    "references_in_map": sum(expected in paths for _, expected in CASES)}
     with TemporaryDirectory(prefix="ahdh-semantic-index-") as directory:
         cases = evaluate(args, repo, revision, Path(directory) / "index.sqlite")
     with args.output.open("x", encoding="utf-8") as file:
         json.dump({"revision": revision, "model": None if args.structural_only else args.model,
-                   "expand_query": not (args.structural_only or args.no_expansion), "cases": cases,
+                   "expand_query": not (args.structural_only or args.no_expansion), "repo_map": repo_map, "cases": cases,
                    "hits_at_3": sum(case["rank"] is not None for case in cases)},
                   file, ensure_ascii=False, indent=2)
 
