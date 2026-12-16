@@ -199,3 +199,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Reproducción desde un clon nuevo del bundle de evaluación. Con el ajuste predeterminado de Windows para finales de línea, la comprobación previa del runner rechazó el clon. Un clon con `core.autocrlf=false` pasó en ambos recorridos, 4,26 s directo y 4,83 s AHDH. El comando validado y la evidencia `reproduccion-paquete-mimo-c96da90.json` quedan en el informe.
 
 - El repositorio independiente fija LF desde `c750b8d`. Un clon normal de `ahdh-evaluation-windows.bundle` conservó el árbol limpio con la configuración habitual de Windows y completó ambos recorridos de MiMo. AHDH pasó la verificación en 4,83 s. Evidencia: validacion-clon-windows-c750b8d.json.
+
+- La prueba de enrutamiento confirma que un fallo local anterior no autoriza el paso a Codex si cambian los archivos, los símbolos o el comando verificador. También cubre la revocación del permiso del perfil para nuevas tareas. Pasaron las nueve pruebas de perfiles y enrutamiento sin llamadas a proveedores.

@@ -188,6 +188,16 @@ class ProjectsTests(unittest.TestCase):
 
         _, different = queued(objective="Different task")
         self.assertEqual(different["task"]["planner"], "local")
+        for field in ({"files": ["rate.py"]}, {"symbols": ["rate"]}):
+            with self.subTest(field=field):
+                _, different = queued(**field)
+                self.assertEqual(different["routing"]["reason"], "no_comparable_local_failure")
+                self.assertEqual(different["task"]["planner"], "local")
+        self.registry.save({**config, "verify": ["py.exe", "different_check.py"]}, self.root, replace=True)
+        _, different = queued()
+        self.assertEqual(different["routing"]["reason"], "no_comparable_local_failure")
+        self.assertEqual(different["task"]["planner"], "local")
+        self.registry.save(config, self.root, replace=True)
         hybrid, event = queued()
         self.assertEqual(event["task"]["planner"], "codex-plus")
         self.assertEqual(event["routing"]["evidence"]["local"]["run"], local)
