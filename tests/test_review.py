@@ -72,3 +72,19 @@ class ReviewTests(unittest.TestCase):
         with self.assertRaises(ReviewError):
             apply_review(self.journal, self.run_id, self.fingerprint)
         self.assertEqual(self.target.read_bytes(), b"PRICE = 3\n")
+
+    def test_preserves_staged_work_in_an_affected_file(self):
+        self.target.write_bytes(b"PRICE = 3\n")
+        git(self.repo, "add", "price.py")
+        self.target.write_bytes(b"PRICE = 1\n")
+        with self.assertRaisesRegex(ReviewError, "cambios preparados"):
+            apply_review(self.journal, self.run_id, self.fingerprint)
+        self.assertEqual(self.target.read_bytes(), b"PRICE = 1\n")
+        self.assertEqual(git(self.repo, "show", ":price.py").stdout, b"PRICE = 3\n")
+
+    def test_rejects_patch_outside_reviewed_scope(self):
+        self.journal.record(self.run_id, "context", editable=["other.py"])
+        with self.assertRaisesRegex(ReviewError, "fuera del alcance"):
+            apply_review(self.journal, self.run_id, self.fingerprint)
+        self.assertEqual(git(self.repo, "status", "--porcelain").stdout, b"")
+        self.assertFalse(any(row["event"] == "approved" for row in self.journal.events(self.run_id)))

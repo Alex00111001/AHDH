@@ -187,3 +187,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Las métricas JSON exponen las lecturas previas del cupo Codex con la etapa y el indicador de saldo de pago. Se releyó el diario de una ejecución cloud real y se comprobó su lectura de edición. Pasaron 31 pruebas. Los porcentajes son observaciones de cuenta, no gasto atribuible por tarea.
 
 - Arquitectura actualizada con el flujo validado desde Codex, la vista previa protegida, el índice Python/TypeScript, las tres rutas de ejecución y la frontera de confianza del verificador. Se conservan los criterios de validación y las decisiones técnicas pendientes.
+
+- Dos regresiones de aprobación cubiertas con Git real. AHDH rechaza aplicar sobre un archivo con cambios preparados aunque el árbol de trabajo coincida con la base. También rechaza un parche con huella válida cuando su ruta queda fuera del alcance editable. Pasaron 33 pruebas.
