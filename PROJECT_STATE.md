@@ -307,3 +307,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - La comprobación de permiso del perfil se registra antes del evento que cuenta una llamada de planificación o edición. En la prueba de revocación durante el verificador, las métricas registraron solo la solicitud efectuada y los bytes de esa solicitud. Pasaron 43 pruebas.
 
 - El benchmark de edición directa y AHDH admite `--patch-dir` para conservar los parches verificados y sus huellas para revisión posterior. En GeneratedTestsCase, MiMo produjo dos parches byte a byte idénticos y ambos pasaron. Evidencia: benchmark-par-parches.json. La exportación conserva los parches, no el diario temporal de aprobación.
+
+- Con `--patch-dir` y `--retain-review`, el benchmark guarda el diario de AHDH y un clon desechable separado. La prueba real de GeneratedTestsCase reabrió la revisión tras terminar el runner, aplicó el parche por huella y pasó las cuatro comprobaciones de aceptación. El repositorio de evaluación original permaneció limpio. Evidencia: validacion-revision-conservada.json. La aprobación fue automatizada para el ensayo.

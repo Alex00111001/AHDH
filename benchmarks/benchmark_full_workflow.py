@@ -1,6 +1,7 @@
 """Compare a manual local editing flow with AHDH through patch verification."""
 
 import argparse
+from contextlib import nullcontext
 import json
 from pathlib import Path
 import subprocess
@@ -24,7 +25,10 @@ def main():
     parser.add_argument("--model", default="mimo-v2.6:9b")
     parser.add_argument("--ahdh-first", action="store_true", help="Run AHDH before the direct model call")
     parser.add_argument("--patch-dir", type=Path, help="New directory for verified patches from both flows")
+    parser.add_argument("--retain-review", action="store_true", help="Keep an isolated AHDH clone and journal in the patch directory")
     args = parser.parse_args()
+    if args.retain_review and args.patch_dir is None:
+        parser.error("--retain-review requires --patch-dir")
     repo = args.repo.resolve(strict=True)
     revision = git(repo, "rev-parse", "HEAD").stdout.decode().strip()
     if args.output.exists() or args.output.resolve().is_relative_to(repo):
@@ -35,7 +39,7 @@ def main():
         patch_dir = args.patch_dir.resolve()
         if patch_dir.exists() or patch_dir.is_relative_to(repo) or args.output.resolve().is_relative_to(patch_dir):
             parser.error("Choose a new patch directory outside the repository and separate from the report")
-        patch_dir.mkdir()
+        args.patch_dir = patch_dir
     else:
         patch_dir = None
     manual_patch = patch_dir / "manual.patch" if patch_dir else None
@@ -43,6 +47,8 @@ def main():
     case = next((item for item in cases if item["case"] == args.case), None)
     if case is None:
         parser.error("Unknown evaluation case")
+    if patch_dir:
+        patch_dir.mkdir()
     client = Ollama(local_endpoint(args.endpoint), args.model)
     model = client.local_model()
     client.request("/api/generate", {
@@ -50,11 +56,11 @@ def main():
         "options": {"num_ctx": 8192, "num_predict": 1},
     })
     if args.ahdh_first:
-        ahdh = run_ahdh(repo, case, args)
+        ahdh = run_ahdh(repo, revision, case, args)
         manual = run_manual(repo, revision, client, model, case, args.read, manual_patch)
     else:
         manual = run_manual(repo, revision, client, model, case, args.read, manual_patch)
-        ahdh = run_ahdh(repo, case, args)
+        ahdh = run_ahdh(repo, revision, case, args)
     if git(repo, "status", "--porcelain").stdout or git(repo, "rev-parse", "HEAD").stdout.decode().strip() != revision:
         raise RuntimeError("The evaluation repository changed")
     baseline = ahdh["baseline_exit"]
@@ -83,8 +89,20 @@ def run_manual(repo, revision, client, model, case, references, patch_output=Non
     return manual
 
 
-def run_ahdh(repo, case, args):
-    with TemporaryDirectory(prefix="ahdh-full-flow-") as directory:
+def run_ahdh(repo, revision, case, args):
+    review = None
+    if args.retain_review:
+        clone = args.patch_dir / "ahdh-repo"
+        git(args.patch_dir, "clone", "--no-local", "--no-checkout", "--", str(repo), str(clone))
+        git(clone, "checkout", "--detach", revision)
+        state = args.patch_dir / "ahdh-state"
+        state.mkdir()
+        repo = clone
+        location = nullcontext(state)
+        review = {"repo": str(repo), "state": str(state)}
+    else:
+        location = TemporaryDirectory(prefix="ahdh-full-flow-")
+    with location as directory:
         state = Path(directory)
         manifest = state / "task.json"
         manifest.write_text(json.dumps({
@@ -110,10 +128,12 @@ def run_ahdh(repo, case, args):
         if run["status"] == "review" and args.patch_dir is not None:
             source = state / "artifacts" / f"{run['id']}.patch"
             (args.patch_dir / "ahdh.patch").write_bytes(source.read_bytes())
+        if review is not None:
+            review["id"] = run["id"]
     baseline = next((event["exit_code"] for event in events if event["event"] == "baseline"), None)
     error = next((event["error"] for event in reversed(events) if "error" in event), None)
     return {"result": run["status"], "wall_seconds": wall, "metrics": metrics,
-            "baseline_exit": baseline, "read_only": args.ahdh_read, "error": error}
+            "baseline_exit": baseline, "read_only": args.ahdh_read, "error": error, "review": review}
 
 
 if __name__ == "__main__":
