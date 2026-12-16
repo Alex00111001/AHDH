@@ -61,6 +61,23 @@ Usar las ocho tareas del repositorio de evaluación en la revisión `c750b8d`. C
 
 Los ensayos automatizados existentes aportan tiempos hasta verificación. La medición de revisión activa y la comparación completa requieren una sesión con una persona.
 
+Para ensayar la etapa de revisión y aplicación con los dos parches preparados por MiMo, ejecutar desde la raíz de AHDH. Usar rutas nuevas y cortas para evitar el límite de Git para Windows.
+
+```powershell
+py -3.12 -m benchmarks.benchmark_full_workflow REPO SALIDA.json --case GeneratedTestsCase --read fulfilment/pricing.py --ahdh-read fulfilment/pricing.py --patch-dir DIRECTORIO_NUEVO --retain-review
+$r = Get-Content SALIDA.json -Raw | ConvertFrom-Json
+.\ahdh.cmd --state-dir $r.ahdh.review.state review $r.ahdh.review.id
+Get-Content (Join-Path DIRECTORIO_NUEVO $r.patches.manual.file)
+```
+
+Iniciar la medición de revisión activa al abrir cada diff. Registrar el tiempo y la decisión antes de continuar. Para aprobar el parche de AHDH, su huella en el comando debe coincidir con la que se acaba de revisar.
+
+```powershell
+.\ahdh.cmd --state-dir $r.ahdh.review.state apply $r.ahdh.review.id --approve-sha256 $r.patches.ahdh.sha256
+```
+
+Para el parche directo, comprobar que el clon está limpio, que su HEAD coincide con `$r.revision` y que la huella del archivo coincide con `$r.patches.manual.sha256`. Ejecutar `git -C $r.manual.review.repo apply --check -- RUTA_ABSOLUTA_AL_PARCHE` y, si pasa, repetir sin `--check` para aplicarlo. Volver a ejecutar el verificador de la tarea en cada clon y guardar su resultado. El ensayo automatizado de este recorrido pasó en ambos lados. Evidencia en `validacion-aplicacion-par.json`.
+
 ## Criterios de terminado
 
 | Criterio | Evidencia actual | Estado |

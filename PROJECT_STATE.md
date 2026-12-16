@@ -311,3 +311,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Con `--patch-dir` y `--retain-review`, el benchmark guarda el diario de AHDH y un clon desechable separado. La prueba real de GeneratedTestsCase reabrió la revisión tras terminar el runner, aplicó el parche por huella y pasó las cuatro comprobaciones de aceptación. El repositorio de evaluación original permaneció limpio. Evidencia: validacion-revision-conservada.json. La aprobación fue automatizada para el ensayo.
 
 - `--retain-review` conserva también un clon limpio para aplicar el parche del recorrido directo. Se comprobaron las dos aplicaciones sobre clones separados en la misma revisión, con Git en directo y con aprobación AHDH por huella en el otro. Pasaron cuatro comprobaciones en cada clon y el repositorio de origen permaneció limpio. La aplicación fue automatizada. Evidencia: validacion-aplicacion-par.json.
+
+- Informe con comandos para preparar, abrir y aprobar el par de revisión en clones separados, recogiendo los tiempos de revisión y la comprobación posterior. La prontitud de aceptación humana sigue sin medirse.
