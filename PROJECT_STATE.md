@@ -253,3 +253,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Las tareas con perfil vuelven a consultar el permiso de nube antes de cada llamada de planificación o edición a Codex. Una prueba retiró el permiso mientras fallaba la primera verificación. El worker bloqueó la segunda llamada y dejó limpio el repositorio de evaluación. Pasaron 40 pruebas, con el proveedor simulado en este escenario.
 
 - Dos procesos CLI enviaron simultáneamente tareas de MiMo al mismo clon con diarios separados. Ambas llegaron a revisión. El segundo despacho ocurrió 32 ms después del final del primero y el clon permaneció limpio en la misma revisión. Se guardó la evidencia antes de que el script de comprobación fallara al limpiar su carpeta temporal por una conexión SQLite sin cerrar. Evidencia: validacion-colas-concurrentes-mimo.json.
+
+- Ensayo de concurrencia reproducible con `py -3.12 -m benchmarks.validate_concurrent_queue BUNDLE SALIDA.json`. La repetición pasó con dos procesos CLI reales y MiMo, con limpieza correcta de la carpeta temporal. Evidencia: validacion-colas-concurrentes-reproducible.json.
