@@ -269,3 +269,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - La pestaña Métricas de una ventana Tk real mostró tokens, bytes de contexto y cupo de Codex al abrir el diario híbrido `94eefa340547`. El diálogo de selección se automatizó. Evidencia: validacion-metricas-gui-9419f1c.json.
 
 - La búsqueda literal del benchmark de símbolos explícitos de Django consulta el commit registrado, igual que el índice estructural. Se verificó en un clon con una edición local que renombraba el símbolo de duración. Ambas búsquedas conservaron la referencia del commit. Evidencia: benchmark-django-revision-fijada.json.
+
+- Diagnóstico de confinamiento en Windows 11 Pro 26300. CIM confirmó Windows Sandbox deshabilitado, WSL informó que no está instalado y Docker no apareció en PATH. Decisiones documenta el candidato nativo, los controles de aceptación y la dependencia de habilitación para verificarlo.
