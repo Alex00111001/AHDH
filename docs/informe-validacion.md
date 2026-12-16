@@ -74,3 +74,21 @@ La revisión esperada de evaluación es `c750b8d`. El paquete se comprobó previ
 ## Criterios pendientes
 
 Quedan la comparación con un flujo convencional completo, la evaluación de Aider y de embeddings con un modelo real, la validación estructural en más repositorios y lenguajes y la revisión integral de seguridad. Las pruebas publicadas miden escenarios concretos y las conclusiones de rendimiento se limitan a esas muestras.
+
+## Evidencia de seguridad y aislamiento
+
+Cada fila corresponde a un requisito de la [sección J](requisitos.md#j-seguridad-y-aislamiento). Se ejecutaron 35 pruebas sobre `e1de13c`. Las evidencias de paquete y de inferencia real corresponden a las revisiones de sus respectivos informes.
+
+| Requisito | Evidencia comprobada | Pendiente |
+|---|---|---|
+| Gestión de credenciales | El cliente emplea la sesión del CLI oficial. Las pruebas de cuota verifican que el proceso de inferencia no se inicia ante cupo desconocido o saldo adicional. [Pruebas](../tests/test_codex_quota.py) | Auditar exposición de credenciales en el entorno de procesos y en diagnósticos. |
+| Permisos mínimos | El CLI de planificación opera en modo de solo lectura y las tareas en cola comprueban el consentimiento persistido. [Adaptador](../ahdh/codex_planner.py) · [Pruebas](../tests/test_projects.py) | Confinar verificadores ejecutados con los permisos de la cuenta local. |
+| Aislamiento entre proyectos | Cada tarea fija repositorio y revisión y se verifica en una copia temporal. La recuperación de Windows comprueba que la cancelación no altera el repositorio. [Ensayo](../benchmarks/validate_windows_recovery.py) | Verificar recursos externos compartidos entre proyectos. |
+| Control de acceso a archivos | Las rutas editables se fijan en la revisión y se rechaza un parche fuera de alcance. También se conserva el trabajo preparado en Git. [Pruebas](../tests/test_review.py) | Verificar confinamiento de lectura y escritura de los verificadores fuera de la copia. |
+| Instrucciones procedentes de fuentes externas | El editor recibe los archivos como datos y aplica propuestas mediante un conjunto de rutas validado. [Editor](../ahdh/core.py) · [Pruebas](../tests/test_review.py) | Ampliar la validación de instrucciones incrustadas en código y resultados de pruebas. |
+| Validación de comandos | La ejecución exige un binario directo y comprueba la integridad Git entre verificaciones. [Implementación](../ahdh/core.py) · [Prueba](../tests/test_verification.py) | Auditar qué argumentos y capacidades permite cada perfil de confianza. |
+| Restricción de operaciones destructivas | La CLI verificó rechazo por huella y aplicación al único archivo autorizado. En Tk se comprobó el rechazo tras cambiar HEAD. [Pruebas](../tests/test_review.py) | Completar el recorrido de aceptación en GUI con inferencia real. |
+| Aislamiento de cambios mediante Git | MiMo produjo un parche verificado con árbol original limpio y la CLI solo lo aplicó tras aprobar la huella. Evidencia en `validacion-aplicacion-real-mimo.json`. | Ampliar la comprobación a repositorios con configuraciones Git distintas. |
+| Registro de operaciones | La validación CLI registró una sola aprobación y aplicación. La recuperación y los bloqueos quedan registrados en el diario. [Pruebas](../tests/test_projects.py) · [Recuperación](../benchmarks/validate_windows_recovery.py) | Auditar retención y acceso al historial. |
+| Protección de datos sensibles | El manifiesto de edición cloud exige autorización explícita de código. La vista previa detecta cambios de contexto antes del editor y el planificador recibe metadatos. [Pruebas](../tests/test_projects.py) · [Adaptador](../ahdh/codex_planner.py) | Evaluar secretos incrustados en archivos ordinarios y en salidas de verificadores. |
+| Recuperación y rollback | Se ensayó la recuperación tras cancelar o terminar el supervisor y se conserva la huella del parche en el diario. [Ensayo](../benchmarks/validate_windows_recovery.py) | Verificar un procedimiento de reversión posterior a una aplicación exitosa. |
