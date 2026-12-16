@@ -9,17 +9,18 @@ El paquete Windows `87a3c07046d3` está verificado para pruebas controladas. La 
 | Aprobación y recuperación | La suite de Git comprobó rechazo por revisión distinta, huella alterada y cambios locales solapados. El ensayo del paquete cubrió cancelación desde CLI y GUI, terminación del supervisor y recuperación hasta obtener otro parche verificado. |
 | Persistencia | Desde una copia del estado se consultó la misma cola y se recuperó el mismo parche con la misma huella. |
 | Contexto | Python dispone de símbolos, imports, fragmentos, caché y recuperación semántica. En Django, la selección estructural sin inferencia recuperó 1/6 referencias entre los tres primeros resultados y la clasificación con MiMo obtuvo 4/6 en la sesión comparativa. |
-| Otros lenguajes | El caso JavaScript usó un archivo explícito y verificación Node. Los modos híbrido y Codex Plus pasaron y el local agotó dos intentos. La resolución de símbolos e imports sigue centrada en Python. |
+| Otros lenguajes | El analizador opcional de JavaScript y TypeScript resuelve declaraciones e imports relativos desde Git. MiMo produjo parches verificados en ambos lenguajes al seleccionar por símbolo. El caso TypeScript también pasó la comprobación de tipos. |
 | Coste | Las llamadas remotas verificadas usaron el cupo incluido de ChatGPT Plus. El modo local opera mediante Ollama y la política de cuota bloquea la inferencia de Codex si el cupo permitido no se puede comprobar. |
 
 ## Resultados de evaluación
 
 - El piloto pareado local e híbrido obtuvo 32/32 parches verificados. La diferencia mediana híbrido menos local fue de 6,94 s en frío y 7,09 s con MiMo cargado.
 - La pasada completa de seis tareas obtuvo 5/6 local, 4/6 híbrido y 6/6 solo Codex Plus. Los tiempos activos medianos fueron 11,71 s, 17,13 s y 10,55 s respectivamente. Se ejecutó cada tarea una vez por modo.
+- La batería de ocho tareas, producto `29cb7d3` y evaluación `688b0bc`, obtuvo 5/8 local, 7/8 híbrido y 8/8 solo Codex Plus. Las medianas de ejecución activa fueron 57,08 s, 41,70 s y 10,15 s. Las 24 ejecuciones usaron los mismos verificadores y terminaron sin bloqueo de cupo. Estos tiempos excluyen la revisión humana.
 - En dos pares para generación de pruebas, la selección automática redujo de 333 a 196 los tokens de entrada por llamada frente a una selección manual explícita, con cuatro parches verificados. La diferencia de tiempo cambió de sentido al alternar el orden. El ensayo aísla el contexto de una tarea.
 
-Los artefactos `comparacion-modos.md`, `benchmark-seis-cupo-resumen.json`, `benchmark-contexto-orden-alterno.json`, `validacion-flujo-codex.json`, `validacion-paquete-doctor.json` y `validacion-recuperacion-87a3c07.txt` se conservan en las salidas del chat. El repositorio de evaluación independiente puede clonarse desde `ahdh-evaluation-javascript.bundle`. Los comandos de reproducción están en el [manual](../README.md) y en la [guía de instalación](instalacion.md).
+Los artefactos `comparacion-modos.md`, `benchmark-seis-cupo-resumen.json`, `benchmark-ocho-tres-modos.json`, `benchmark-contexto-orden-alterno.json`, `validacion-flujo-codex.json`, `validacion-paquete-doctor.json` y `validacion-recuperacion-87a3c07.txt` se conservan en las salidas del chat. El repositorio de evaluación independiente puede clonarse desde `ahdh-evaluation-typescript.bundle`. Los comandos de reproducción están en el [manual](../README.md) y en la [guía de instalación](instalacion.md).
 
 ## Criterios pendientes
 
-Quedan la comparación con un flujo convencional completo, la evaluación de Aider y de embeddings con un modelo real, la cobertura estructural de otros lenguajes y la revisión integral de seguridad. Las pruebas publicadas miden escenarios concretos y las conclusiones de rendimiento se limitan a esas muestras.
+Quedan la comparación con un flujo convencional completo, la evaluación de Aider y de embeddings con un modelo real, la validación estructural en más repositorios y lenguajes y la revisión integral de seguridad. Las pruebas publicadas miden escenarios concretos y las conclusiones de rendimiento se limitan a esas muestras.
