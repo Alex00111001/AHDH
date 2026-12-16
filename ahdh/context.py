@@ -38,6 +38,7 @@ MAX_CONTEXT_FILES = 32
 IGNORED = {".venv", "venv", "node_modules", "dist", "build", "vendor", "__pycache__"}
 
 SIMPLE_NAME = re.compile(r"\b[^\W\d]\w*\b", re.UNICODE)
+QUALIFIED_NAME = re.compile(r"\b[^\W\d]\w*(?:\.[^\W\d]\w*)+\b", re.UNICODE)
 
 
 
@@ -386,6 +387,15 @@ def select_context(repo, revision, explicit, symbols, objective, database=None, 
         if name not in reasons:
             roots.append(name)
         reasons.setdefault(name, []).append("read_only")
+
+    if explicit:
+        for symbol in dict.fromkeys(QUALIFIED_NAME.findall(objective)):
+            candidates = by_symbol.get(symbol, ())
+            if len(candidates) == 1:
+                name = next(iter(candidates))
+                if name not in reasons:
+                    roots.append(name)
+                    reasons[name] = [f"objective_reference:{symbol}"]
 
     selected = []
 

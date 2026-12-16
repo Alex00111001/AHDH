@@ -47,6 +47,15 @@ class ContextIndexTests(unittest.TestCase):
                 os.environ["AHDH_TYPESCRIPT"] = configured
         self.assertEqual(context.editable, (source,))
 
+    def test_qualified_objective_reference_does_not_expand_editable_scope(self):
+        context = select_context(self.repo, self.base, ("shop/unused.py",), (),
+                                 "Add coverage for shop.shipping.shipping.", self.db)
+        self.assertEqual(context.editable, ("shop/unused.py",))
+        self.assertEqual(context.metadata["shop/shipping.py"]["reasons"],
+                         ["objective_reference:shop.shipping.shipping"])
+        self.assertFalse(context.metadata["shop/shipping.py"]["editable"])
+        self.assertFalse(context.metadata["shop/fee.py"]["editable"])
+
     def test_reads_only_new_blobs_and_preserves_relative_imports(self):
         cold = self.select(self.base)
         self.assertEqual(list(cold.files), ["shop/shipping.py", "shop/fee.py"])
