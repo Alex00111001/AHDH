@@ -285,3 +285,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - JavaScriptPricingCase con el objetivo original pasó en modo híbrido al primer intento, producto `3c11ca3`, evaluación `c750b8d`. Una llamada a Codex Plus y una a MiMo, 20,34 s activos, sin créditos de pago habilitados. El primer lanzamiento terminó por timeout del runner y no generó un informe. La repetición completó la evaluación. Evidencia: validacion-js-hibrido-3c11ca3.json.
 
 - Enrutamiento automático real por perfil en `98e7ad0`. La primera ejecución del caso JavaScript falló en local. Al reenviar la misma tarea sobre el mismo commit, la vista previa identificó ese fallo comparable y eligió planificador Codex con el permiso guardado. El parche pasó en híbrido con una llamada a Codex y el clon quedó limpio. Evidencia: validacion-auto-js-98e7ad0.json.
+
+- Auditoría de entrega actualizada con el 62,5 % de aceptación local al primer intento en `7e3ae84`, la evidencia de enrutamiento automático y las 43 pruebas repetidas con éxito en `6327bc2`. El informe distingue las revisiones medidas de los ensayos pendientes.
