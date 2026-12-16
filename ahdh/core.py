@@ -392,15 +392,11 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
                     event("plan", instruction=objective, **planning_metrics)
             original = {name: context.files[name] for name in context.editable}
             candidate = dict(context.files)
-            baseline_output = baseline_log.encode("utf-8")[-MAX_DIAGNOSTIC_BYTES:].decode(
-                "utf-8", errors="ignore")
             diagnostic = None
-            if editor and before != 0:
-                diagnostic = {"exit_code": before, "output": "Baseline verification output:\n" + baseline_output}
             seen_context = set()
             for number in range(1, task.max_attempts + 1):
                 event("attempt", number=number, limit=task.max_attempts)
-                if number > 1 and diagnostic is not None:
+                if diagnostic is not None:
                     event("retrying", number=number, previous_exit_code=diagnostic["exit_code"])
                 attempt_dir = Path(scratch) / f"attempt-{number}"
                 git(checkout, "worktree", "add", "--detach", str(attempt_dir), revision)
@@ -447,7 +443,8 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
                         "exit_code": before,
                         "output": ("The proposal left the Git revision unchanged. Produce an actual edit "
                                    "that addresses the objective. Baseline verification output:\n"
-                                   + baseline_output),
+                                   + baseline_log.encode("utf-8")[-MAX_DIAGNOSTIC_BYTES:].decode(
+                                       "utf-8", errors="ignore")),
                     }
                     continue
                 event("candidate", attempt=number, sha256=digest(patch))

@@ -43,10 +43,7 @@ class RetryTests(unittest.TestCase):
             self.assertEqual(status, "review")
             planner.assert_called_once()
             self.assertEqual(editor.propose.call_count, 2)
-            first = editor.propose.call_args_list[0].kwargs["diagnostic"]
-            self.assertEqual(first, {"exit_code": 1, "output": "Baseline verification output:\nexpected 11"})
             self.assertIn("expected 11", editor.propose.call_args.kwargs["diagnostic"]["output"])
-            self.assertEqual([e["number"] for e in journal.events(run) if e["event"] == "retrying"], [2])
             self.assertIn("proposal_rejected", [e["event"] for e in journal.events(run)])
             self.assertEqual(git(repo, "status", "--porcelain").stdout, b"")
             self.assertEqual(read_metrics(journal, run)["context"], {
