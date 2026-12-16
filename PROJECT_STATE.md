@@ -301,3 +301,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - El informe adaptativo de evaluación `97682c7` agrega duración activa y tokens de ambas fases, conserva los valores desconocidos y enumera los casos derivados a Codex. Reprocesar el informe real de dos tareas dio 23,43 s activos, una llamada a Codex y cuatro a MiMo. Evidencia y código de reproducción en ahdh-evaluation-adaptive-summary.bundle y validacion-runner-auto-666c2b3.json.
 
 - Informe con protocolo pareado hasta aplicación y verificación posterior, casos y revisión fijados, alternancia de orden y registro diferenciado de revisión activa y espera. La ejecución con revisión humana sigue pendiente.
+
+- Un clon nuevo de `ahdh-evaluation-adaptive-summary.bundle` (`97682c7`) reprodujo el benchmark adaptativo completo con `--auto` sobre producto `070949d`. Pasaron 8/8, con JavaScript como único caso derivado a Codex. El informe registró 77,23 s activos, una llamada de Codex con 16666 tokens de entrada y ningún crédito de pago habilitado. Evidencia: benchmark-auto-bundle-97682c7.json.
