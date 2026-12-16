@@ -28,6 +28,10 @@ class PlannerUnavailable(ValueError):
     """The Plus planning policy cannot be met."""
 
 
+class CloudPreflightBlocked(PlannerUnavailable):
+    """The request was blocked before inference was launched."""
+
+
 def executable():
     launcher = shutil.which("codex.cmd")
     if launcher:
@@ -138,10 +142,13 @@ def codex_environment():
 
 
 def run_structured(prompt, output_schema):
-    binary = executable()
     env = codex_environment()
     with tempfile.TemporaryDirectory(prefix="ahdh-codex-") as work:
-        status = account_status(binary, env, work)
+        try:
+            binary = executable()
+            status = account_status(binary, env, work)
+        except PlannerUnavailable as error:
+            raise CloudPreflightBlocked(str(error)) from error
         schema = Path(work) / "schema.json"
         final = Path(work) / "result.json"
         schema.write_text(json.dumps(output_schema), encoding="utf-8")

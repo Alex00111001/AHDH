@@ -122,11 +122,18 @@ def read_metrics(journal, run):
     cloud_proposals = [e for e in proposals if e.get("provider") == "codex-plus"]
     edit_requests = records("editing")
     cloud_attempts = sum(e.get("provider") == "codex-plus" for e in edit_requests)
+    blocked = records("cloud_preflight_blocked")
+    blocked_edits = {e["attempt"] for e in blocked if e["stage"] == "editing"}
+    planning_blocked = any(e["stage"] == "planning" for e in blocked)
+    cloud_calls = max(0, cloud_attempts - len(blocked_edits))
+    planning_calls = 0 if planning_blocked else len(events["planning"])
+    planner_timings = [] if planning_blocked else records("planner_timing")
     editor_timings = records("editor_timing")
-    codex = model_usage(len(events["planning"]) + cloud_attempts,
+    codex = model_usage(planning_calls + cloud_calls,
                         [e.get("usage") or {} for e in plans if not e.get("reused")]
                         + [e.get("usage") or {} for e in cloud_proposals],
-                        records("planner_timing") + [e for e in editor_timings if e.get("provider") == "codex-plus"],
+                        planner_timings + [e for e in editor_timings if e.get("provider") == "codex-plus"
+                                           and e.get("attempt") not in blocked_edits],
                         ("input_tokens", "output_tokens", "cached_input_tokens"))
     codex["reused_plan"] = any(e.get("reused") is True for e in plans)
     codex["quota_snapshots"] = [
@@ -180,7 +187,7 @@ def read_metrics(journal, run):
             "model_resident_vram_bytes": max((row["vram_bytes"] for row in resident_samples), default=None),
             "model_resident_vram_samples": len(resident_samples),
         },
-        "retries": max(0, editor["calls"] + cloud_attempts - 1),
+        "retries": max(0, editor["calls"] + cloud_calls - 1),
         "verification": {
             "exit_code": tests[-1]["exit_code"] if tests else None,
             "attempts": [{"number": e.get("attempt", 1), "exit_code": e["exit_code"],

@@ -329,3 +329,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - `benchmarks.validate_concurrent_queue` reproduce la prueba mixta con `--with-gui`. Se repitieron con MiMo los escenarios CLI/GUI y CLI/CLI, ambos con dos parches verificados, ejecución sin solapamiento y repositorio limpio. Evidencias: validacion-cola-cli-gui-reproducible.json y validacion-cola-cli-repeticion.json.
 
 - Ensayo pareado de una instrucción breve para MiMo, con modelo cargado, un intento por tarea y orden alterno, producto `bb62e47` y evaluación `c750b8d`. Ambas instrucciones aprobaron 4/8. La breve usó 2512 tokens de entrada frente a 2768 y acumuló 41,76 s activos frente a 34,84 s. Se conservó la instrucción predeterminada. Evidencia: benchmark-instruccion-breve-bb62e47.json.
+
+- Las métricas excluyen de la inferencia de Codex los bloqueos previos por disponibilidad de CLI, sesión o cupo. Se comprobó el conteo cero por etapa con eventos simulados y se mantiene la prueba que verifica que un bloqueo de cupo impide lanzar el subproceso. Pasaron 46 pruebas.

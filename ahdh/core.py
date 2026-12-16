@@ -16,7 +16,7 @@ import urllib.request
 import uuid
 import winreg
 
-from .codex_planner import PlannerUnavailable, plan, run_structured
+from .codex_planner import CloudPreflightBlocked, PlannerUnavailable, plan, run_structured
 from .context import CONTEXT_BYTES, MAX_FILE_BYTES, select_context
 from .repository import digest, git, validate_path
 
@@ -399,6 +399,9 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
                     clock = time.perf_counter_ns()
                     try:
                         planner_instruction, planning_metrics = plan(objective, context.metadata)
+                    except CloudPreflightBlocked:
+                        event("cloud_preflight_blocked", stage="planning")
+                        raise
                     finally:
                         event("planner_timing", elapsed_ns=time.perf_counter_ns() - clock)
                     event("plan", instruction=planner_instruction, **planning_metrics)
@@ -437,6 +440,9 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
                                                         planner_instruction=planner_instruction)
                     else:
                         edits, metrics = propose_with_codex(objective, candidate, context.editable, diagnostic)
+                except CloudPreflightBlocked:
+                    event("cloud_preflight_blocked", stage="editing", attempt=number)
+                    raise
                 finally:
                     event("editor_timing", attempt=number, provider=provider, elapsed_ns=time.perf_counter_ns() - clock)
                 event("proposal", attempt=number, provider=provider, **metrics)

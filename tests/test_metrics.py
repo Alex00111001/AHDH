@@ -8,6 +8,19 @@ from ahdh.metrics import format_metrics, read_metrics
 
 
 class MetricsTests(unittest.TestCase):
+    def test_codex_preflight_block_is_not_an_inference_call(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = Journal(Path(directory))
+            for stage in ("planning", "editing"):
+                with self.subTest(stage=stage):
+                    journal.record(stage, "started", planner="codex-plus")
+                    journal.record(stage, stage, attempt=1, provider="codex-plus")
+                    journal.record(stage, "cloud_preflight_blocked", stage=stage, attempt=1)
+                    journal.record(stage, "planner_timing" if stage == "planning" else "editor_timing",
+                                   attempt=1, provider="codex-plus", elapsed_ns=1000)
+                    journal.record(stage, "planner_blocked")
+                    self.assertEqual(read_metrics(journal, stage)["codex"]["calls"], 0)
+
     def test_formats_observed_codex_account_quota_separately_from_tokens(self):
         with tempfile.TemporaryDirectory() as directory:
             journal = Journal(Path(directory))
