@@ -265,3 +265,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Una prueba con Git real verificó el rechazo íntegro de un parche de dos archivos cuando el segundo contenía trabajo local. Tras retirar el cambio simulado, la aprobación aplicó los dos archivos y conservó HEAD. Pasaron 41 pruebas.
 
 - Las métricas de texto de la CLI y la ventana muestran las lecturas registradas del cupo de la cuenta Codex por etapa. Se comprobó el formato compartido en la suite y la CLI sobre el diario de la ejecución híbrida real del paquete. Pasaron 42 pruebas. Los porcentajes son lecturas de cuenta, sin atribución de consumo a la tarea.
+
+- La pestaña Métricas de una ventana Tk real mostró tokens, bytes de contexto y cupo de Codex al abrir el diario híbrido `94eefa340547`. El diálogo de selección se automatizó. Evidencia: validacion-metricas-gui-9419f1c.json.
