@@ -106,8 +106,15 @@ def read_metrics(journal, run):
         "cancel_requested" if events["cancel_requested"] else
         "running" if begin is not None else "queued" if submitted is not None else "unknown"
     )
-    if events["applied"]:
+    _, applied_at = first("applied")
+    if applied_at is not None:
         outcome = "applied"
+    _, review_at = first("review")
+    approved_at = next((stamp for _, stamp in reversed(events["approved"])
+                        if applied_at is not None and stamp <= applied_at), None)
+    review_end = approved_at if approved_at is not None else applied_at
+    if review_end is None:
+        review_end = now
     task = queued.get("task", {})
     planner = task.get("planner", started.get("planner", "codex-plus" if events["plan"] else "local"))
     plans = records("plan")
@@ -148,6 +155,8 @@ def read_metrics(journal, run):
             "queue_seconds": elapsed(submitted, begin if begin is not None else ended if ended is not None else now),
             "execution_seconds": elapsed(begin, ended if ended is not None else now),
             "verification_seconds": test_elapsed,
+            "review_wait_seconds": elapsed(review_at, review_end),
+            "submitted_to_applied_seconds": elapsed(submitted, applied_at),
         },
         "codex": codex,
         "mimo": combined_usage(editor, search),
@@ -199,7 +208,8 @@ def format_metrics(items):
     timing = [
         (r["id"][:12], mode(r), duration(r["timing"]["queue_seconds"]),
          duration(r["timing"]["execution_seconds"]), duration(r["codex"]["seconds"]),
-         duration(r["mimo"]["seconds"]), duration(r["mimo_search"]["seconds"]), duration(r["timing"]["verification_seconds"]))
+         duration(r["mimo"]["seconds"]), duration(r["mimo_search"]["seconds"]), duration(r["timing"]["verification_seconds"]),
+         duration(r["timing"]["review_wait_seconds"]), duration(r["timing"]["submitted_to_applied_seconds"]))
         for r in items
     ]
     models = [
@@ -214,7 +224,7 @@ def format_metrics(items):
          count(r["context"]["editor_repeated_bytes"])) for r in items
     ]
     return ("Tiempos en segundos\n" + table(
-        ("Ejecución", "Modo", "Cola", "Total activo", "Codex", "MiMo total", "Búsqueda", "Pruebas"), timing)
+        ("Ejecución", "Modo", "Cola", "Total activo", "Codex", "MiMo total", "Búsqueda", "Pruebas", "Espera revisión", "Hasta aplicar"), timing)
         + "\n\nTokens de entrada/salida\n" + table(
         ("Ejecución", "Codex (E/S)", "MiMo total (E/S)", "Búsqueda (E/S)", "Reintentos", "Memoria comprometida (MiB)", "VRAM modelo (MiB)", "Resultado"), models)
         + "\n\nContexto en bytes\n" + table(

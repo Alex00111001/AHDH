@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from ahdh.core import Journal
 from ahdh.metrics import format_metrics, read_metrics
@@ -48,3 +49,16 @@ class MetricsTests(unittest.TestCase):
         self.assertIsNone(metrics["mimo_search"]["seconds"])
         self.assertEqual(metrics["retries"], 0)
         self.assertIn("25/7*", format_metrics([metrics]))
+
+    def test_records_review_wait_and_time_to_apply_separately(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = Journal(Path(directory))
+            run = "review-timing"
+            with patch("ahdh.metrics.time.time", side_effect=[10, 12, 20, 25, 30, 32, 99]):
+                for event in ("queued", "started", "review", "approved", "approved", "applied"):
+                    journal.record(run, event)
+                metrics = read_metrics(journal, run)
+        timing = metrics["timing"]
+        self.assertEqual(timing["execution_seconds"], 8)
+        self.assertEqual(timing["review_wait_seconds"], 10)
+        self.assertEqual(timing["submitted_to_applied_seconds"], 22)
