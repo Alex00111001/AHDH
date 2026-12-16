@@ -138,6 +138,37 @@ class ReviewTests(unittest.TestCase):
             apply_review(self.journal, self.run_id, self.fingerprint)
         self.assertEqual(self.target.read_bytes(), b"PRICE = 3\n")
 
+    def test_multi_file_patch_is_rejected_before_touching_any_file(self):
+        second = self.repo / "shipping.py"
+        second.write_bytes(b"FEE = 3\n")
+        git(self.repo, "add", "shipping.py")
+        self.commit("Add shipping")
+        revision = git(self.repo, "rev-parse", "HEAD").stdout.decode().strip()
+        self.target.write_bytes(b"PRICE = 2\n")
+        second.write_bytes(b"FEE = 4\n")
+        patch = git(self.repo, "diff", "--no-ext-diff", "--no-textconv").stdout
+        self.target.write_bytes(b"PRICE = 1\n")
+        second.write_bytes(b"FEE = 5\n")
+        fingerprint = digest(patch)
+        self.artifact.write_bytes(patch)
+        self.journal.record(self.run_id, "started", repo=str(self.repo), revision=revision)
+        self.journal.record(self.run_id, "context", editable=["price.py", "shipping.py"])
+        self.journal.record(self.run_id, "patch", sha256=fingerprint)
+        self.journal.record(self.run_id, "verified", exit_code=0, output="OK")
+        self.journal.record(self.run_id, "review")
+
+        with self.assertRaisesRegex(ReviewError, "cambios locales en shipping.py"):
+            apply_review(self.journal, self.run_id, fingerprint)
+        self.assertEqual(self.target.read_bytes(), b"PRICE = 1\n")
+        self.assertEqual(second.read_bytes(), b"FEE = 5\n")
+        self.assertFalse(any(row["event"] == "approved" for row in self.journal.events(self.run_id)))
+
+        second.write_bytes(b"FEE = 3\n")
+        self.assertEqual(apply_review(self.journal, self.run_id, fingerprint), ["price.py", "shipping.py"])
+        self.assertEqual(self.target.read_bytes(), b"PRICE = 2\n")
+        self.assertEqual(second.read_bytes(), b"FEE = 4\n")
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD").stdout.decode().strip(), revision)
+
     def test_preserves_staged_work_in_an_affected_file(self):
         self.target.write_bytes(b"PRICE = 3\n")
         git(self.repo, "add", "price.py")
