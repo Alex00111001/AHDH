@@ -327,3 +327,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Prueba con una ventana Tk real y un proceso CLI que enviaron simultáneamente tareas al mismo clon con diarios separados. Las dos tareas de MiMo pasaron. La CLI se despachó 34 ms después de finalizar la GUI, con el clon limpio. Evidencia: validacion-cola-cli-gui-87b0b4d.json. Los botones de la ventana se accionaron mediante automatización.
 
 - `benchmarks.validate_concurrent_queue` reproduce la prueba mixta con `--with-gui`. Se repitieron con MiMo los escenarios CLI/GUI y CLI/CLI, ambos con dos parches verificados, ejecución sin solapamiento y repositorio limpio. Evidencias: validacion-cola-cli-gui-reproducible.json y validacion-cola-cli-repeticion.json.
+
+- Ensayo pareado de una instrucción breve para MiMo, con modelo cargado, un intento por tarea y orden alterno, producto `bb62e47` y evaluación `c750b8d`. Ambas instrucciones aprobaron 4/8. La breve usó 2512 tokens de entrada frente a 2768 y acumuló 41,76 s activos frente a 34,84 s. Se conservó la instrucción predeterminada. Evidencia: benchmark-instruccion-breve-bb62e47.json.
