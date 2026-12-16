@@ -129,6 +129,14 @@ def read_metrics(journal, run):
                         records("planner_timing") + [e for e in editor_timings if e.get("provider") == "codex-plus"],
                         ("input_tokens", "output_tokens", "cached_input_tokens"))
     codex["reused_plan"] = any(e.get("reused") is True for e in plans)
+    codex["quota_snapshots"] = [
+        {"stage": "planning" if event["event"] == "plan" else "editing",
+         "used_percent": event["used_percent"], "paid_credits": event.get("paid_credits")}
+        for event, _ in timeline
+        if isinstance(event.get("used_percent"), dict)
+        and (event["event"] == "plan" and not event.get("reused")
+             or event["event"] == "proposal" and event.get("provider") == "codex-plus")
+    ]
     proposals = [e for e in proposals if e.get("provider") != "codex-plus"]
     editor = model_usage(len(events["editing"]) - cloud_attempts, proposals,
                          [e for e in editor_timings if e.get("provider") != "codex-plus"],

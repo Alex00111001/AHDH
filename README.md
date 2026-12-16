@@ -210,3 +210,5 @@ Para reproducir el recorrido de prueba desde Codex con un manifiesto de evaluaci
 Para activar el analizador opcional, define `AHDH_TYPESCRIPT` en la sesión que ejecuta AHDH con la ruta absoluta a un `typescript.js` instalado y de confianza. AHDH utiliza Node.js para analizar los blobs de Git. Puedes declarar símbolos de nivel superior en `symbols`. Los imports y las reexportaciones estáticas relativas pueden añadir contexto de solo lectura. Los aliases de `tsconfig`, CommonJS y los imports dinámicos siguen fuera del alcance del analizador.
 
 Añade `read_only` al manifiesto para incluir hasta ocho archivos de referencia de la revisión fijada. Por ejemplo, `"read_only": ["fulfilment/pricing.py"]` aporta el módulo a una tarea de generación de pruebas. Las referencias consumen el mismo presupuesto de contexto y quedan fuera del alcance editable.
+
+Las métricas JSON de Codex incluyen `quota_snapshots` cuando el diario contiene una lectura previa a la llamada. Cada lectura indica la etapa y los porcentajes de las ventanas del proveedor. Son lecturas de la cuenta en ese momento; no se atribuye su variación a una sola tarea.
