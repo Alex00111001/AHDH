@@ -335,7 +335,8 @@ def structural_context_digest(editable, metadata, omitted):
     ).encode("utf-8"))
 
 
-def execute(task, journal, notify=lambda event: None, *, run=None, revision=None, scratch=None, previous=(), expected_context=None):
+def execute(task, journal, notify=lambda event: None, *, run=None, revision=None, scratch=None,
+            previous=(), expected_context=None, authorize_cloud=lambda: None):
     managed = run is not None
     run = run or uuid.uuid4().hex
 
@@ -396,6 +397,7 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
                     event("planning", provider="codex-plus")
                     clock = time.perf_counter_ns()
                     try:
+                        authorize_cloud()
                         planner_instruction, planning_metrics = plan(objective, context.metadata)
                     finally:
                         event("planner_timing", elapsed_ns=time.perf_counter_ns() - clock)
@@ -432,6 +434,7 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
                                                         diagnostic=diagnostic,
                                                         planner_instruction=planner_instruction)
                     else:
+                        authorize_cloud()
                         edits, metrics = propose_with_codex(objective, candidate, context.editable, diagnostic)
                 finally:
                     event("editor_timing", attempt=number, provider=provider, elapsed_ns=time.perf_counter_ns() - clock)

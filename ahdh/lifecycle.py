@@ -14,6 +14,7 @@ import sys
 import time
 import uuid
 
+from .codex_planner import PlannerUnavailable
 from .context import select_context
 from .core import Task, execute, structural_context_digest
 from .process_tree import ProcessTree
@@ -346,7 +347,9 @@ def execute_queued(journal, run):
     parameters = dict(original["task"])
     parameters["repo"] = Path(parameters["repo"])
     task = Task(**parameters)
-    if task.project and "codex-plus" in (task.planner, task.editor):
+    def authorize_cloud():
+        if not task.project or "codex-plus" not in (task.planner, task.editor):
+            return
         try:
             profile = Projects(journal).get(task.project)
             allowed = (
@@ -361,10 +364,15 @@ def execute_queued(journal, run):
         except ValueError:
             allowed = False
         if not allowed:
-            journal.record(run, "worker_result", status="planner_blocked",
-                           error="El perfil del proyecto ya no autoriza esta ejecución con Codex.")
-            return run, "planner_blocked"
+            raise PlannerUnavailable("El perfil del proyecto ya no autoriza esta ejecución con Codex.")
+
+    try:
+        authorize_cloud()
+    except PlannerUnavailable as error:
+        journal.record(run, "worker_result", status="planner_blocked", error=str(error))
+        return run, "planner_blocked"
     parent = journal.events(original["recovered_from"]) if original["recovered_from"] else []
     return execute(task, journal, run=run, revision=original["revision"],
-                   scratch=scratch_path(journal, run), previous=parent, expected_context=original.get("context_sha256"))
+                   scratch=scratch_path(journal, run), previous=parent, expected_context=original.get("context_sha256"),
+                   authorize_cloud=authorize_cloud)
 

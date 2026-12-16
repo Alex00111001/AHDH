@@ -249,3 +249,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - El benchmark de Django admite `--structural-only` para reproducir la selección por rutas, símbolos y documentación sin Ollama. En seis consultas conceptuales recuperó 1/6 referencias entre las tres primeras en 3,01 s acumulados, partiendo de caché vacía. La búsqueda literal obtuvo 0/6 en 2,24 s y la búsqueda combinada con MiMo obtuvo 5/6 en el ensayo anterior. Evidencia: benchmark-django-estructural-solo.json.
 
 - La edición de Codex Plus recibe el código de salida para reintentar sin incluir la salida del verificador, que puede contener rutas locales o datos sensibles. MiMo conserva el diagnóstico local. La prueba inspeccionó la petición saliente con datos sintéticos. Pasaron 39 pruebas. Falta medir el efecto en los reintentos de edición cloud.
+
+- Las tareas con perfil vuelven a consultar el permiso de nube antes de cada llamada de planificación o edición a Codex. Una prueba retiró el permiso mientras fallaba la primera verificación. El worker bloqueó la segunda llamada y dejó limpio el repositorio de evaluación. Pasaron 40 pruebas, con el proveedor simulado en este escenario.

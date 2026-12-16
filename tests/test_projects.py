@@ -237,3 +237,31 @@ class ProjectsTests(unittest.TestCase):
                     events = journal.events(blocked)
                     self.assertNotIn("started", [event["event"] for event in events])
                     self.assertIn("ya no autoriza", events[-1]["error"])
+
+    def test_worker_rechecks_cloud_permission_before_retry(self):
+        from unittest.mock import patch
+        from ahdh.lifecycle import execute_queued, prepare, scratch_path
+
+        repo = self.root / "repo"
+        (repo / "rate.py").write_bytes(b"RATE = 5\n")
+        git(repo, "add", "rate.py")
+        git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "Add rate")
+        self.registry.save({**self.profile, "editor": "codex-plus", "allow_cloud_source": True,
+                            "max_attempts": 2}, self.root)
+        journal = Journal(self.root / "state")
+        run = prepare(self.task(files=["rate.py"]), journal)
+        scratch_path(journal, run).mkdir(parents=True)
+
+        def verify(_, __, ___, attempt, *args):
+            if attempt == 1:
+                self.registry.save(self.profile, self.root, replace=True)
+            return 1, "Incorrect rate"
+
+        with (patch("ahdh.core.verify_task", side_effect=verify),
+              patch("ahdh.core.propose_with_codex", return_value=(
+                  [{"path": "rate.py", "content": "RATE = 6\n"}], {}
+              )) as editor):
+            self.assertEqual(execute_queued(journal, run), (run, "planner_blocked"))
+        editor.assert_called_once()
+        self.assertIn("ya no autoriza", journal.events(run)[-1]["error"])
+        self.assertEqual(git(repo, "status", "--porcelain").stdout, b"")
