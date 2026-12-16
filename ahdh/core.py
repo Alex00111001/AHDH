@@ -470,6 +470,21 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
                     "exit_code": after,
                     "output": output.encode("utf-8")[-MAX_DIAGNOSTIC_BYTES:].decode("utf-8", errors="ignore"),
                 }
+                restored = []
+                for name, base in original.items():
+                    if not name.endswith(".py") or candidate[name] == base:
+                        continue
+                    try:
+                        compile(candidate[name], name, "exec", dont_inherit=True)
+                    except SyntaxError:
+                        candidate[name] = base
+                        restored.append(name)
+                if restored:
+                    diagnostic["output"] = (
+                        f"Files restored to their original contents after a Python syntax error: {', '.join(restored)}.\n"
+                        + diagnostic["output"]
+                    )
+                    event("retry_context_restored", attempt=number, files=restored)
             patch_dir = journal.root / "artifacts"
             patch_dir.mkdir(exist_ok=True)
             patch_path = patch_dir / f"{run}.patch"

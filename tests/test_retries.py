@@ -14,7 +14,10 @@ class RetryTests(unittest.TestCase):
             with self.subTest(proposal=proposal):
                 self.check_empty_proposal_retry(proposal)
 
-    def check_empty_proposal_retry(self, proposal):
+    def test_syntax_error_retries_from_original_file(self):
+        self.check_empty_proposal_retry([{"path": "rate.py", "content": "RATE = }\n"}], syntax_error=True)
+
+    def check_empty_proposal_retry(self, proposal, syntax_error=False):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
             repo = home / "repo"
@@ -30,15 +33,22 @@ class RetryTests(unittest.TestCase):
                 "max_attempts": 2,
             }, home)
             journal = Journal(home / "state")
+            results = [(1, "expected 11"), (0, "OK")]
+            if syntax_error:
+                results.insert(1, (1, "SyntaxError: expected 11"))
             with (patch("ahdh.core.plan", return_value=("Change the constant in rate.py", {})) as planner,
                   patch("ahdh.core.Ollama") as ollama,
-                  patch("ahdh.core.verify", side_effect=[(1, "expected 11"), (0, "OK")])):
+                  patch("ahdh.core.verify", side_effect=results)):
                 editor = ollama.return_value
                 editor.resident_vram.return_value = None
-                editor.propose.side_effect = [
-                    (proposal, {}),
-                    ([{"path": "rate.py", "content": "RATE = 11\n"}], {}),
-                ]
+                proposals = iter([proposal, [{"path": "rate.py", "content": "RATE = 11\n"}]])
+                prompt_files = []
+
+                def propose(_objective, files, *_args, **_kwargs):
+                    prompt_files.append(dict(files))
+                    return next(proposals), {}
+
+                editor.propose.side_effect = propose
                 run, status = execute(task, journal)
             self.assertEqual(status, "review")
             planner.assert_called_once()
@@ -47,7 +57,11 @@ class RetryTests(unittest.TestCase):
                 self.assertEqual(attempt.args[0], "Set RATE to 11")
                 self.assertEqual(attempt.kwargs["planner_instruction"], "Change the constant in rate.py")
             self.assertIn("expected 11", editor.propose.call_args.kwargs["diagnostic"]["output"])
-            self.assertIn("proposal_rejected", [e["event"] for e in journal.events(run)])
+            events = [e["event"] for e in journal.events(run)]
+            self.assertIn("retry_context_restored" if syntax_error else "proposal_rejected", events)
+            self.assertEqual(prompt_files[1]["rate.py"], "RATE = 10\n")
+            if syntax_error:
+                self.assertIn("restored", editor.propose.call_args.kwargs["diagnostic"]["output"])
             self.assertEqual(git(repo, "status", "--porcelain").stdout, b"")
             self.assertEqual(read_metrics(journal, run)["context"], {
                 "selected_bytes": 10, "editor_prepared_bytes": 20, "editor_repeated_bytes": 10,
