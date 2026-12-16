@@ -191,3 +191,9 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Dos regresiones de aprobación cubiertas con Git real. AHDH rechaza aplicar sobre un archivo con cambios preparados aunque el árbol de trabajo coincida con la base. También rechaza un parche con huella válida cuando su ruta queda fuera del alcance editable. Pasaron 33 pruebas.
 
 - Comparación con Aider definida en docs/decisiones.md mediante dos ensayos, recuperación con RepoMap y edición con el mismo MiMo. Se confirmó que Aider no está disponible en PATH ni en Python 3.12 y que Ollama no respondía en el puerto local durante la comprobación. Continúa pendiente la ejecución.
+
+- Paquete Windows `c96da90b6d61` generado dos veces con SHA-256 idéntico. En una extracción nueva con espacios en la ruta pasaron 33 pruebas y se verificó la ayuda del lanzador.
+
+- Arrancó la instalación existente de Ollama en loopback con cloud deshabilitado. Desde el paquete Windows `c96da90b6d61`, MiMo 9B produjo un parche verificado al primer intento y pendiente de aprobación en la evaluación `46da790`. Con las mismas referencias y MiMo cargado, la vía directa tardó 4,45 s y AHDH 4,91 s. AHDH registró 333 tokens de entrada, cero llamadas a Codex y cero bytes de contexto repetido. El repositorio de evaluación quedó limpio. Evidencia: validacion-paquete-mimo-c96da90.json. Es una pareja en orden fijo, hasta verificación.
+
+- Reproducción desde un clon nuevo del bundle de evaluación. Con el ajuste predeterminado de Windows para finales de línea, la comprobación previa del runner rechazó el clon. Un clon con `core.autocrlf=false` pasó en ambos recorridos, 4,26 s directo y 4,83 s AHDH. El comando validado y la evidencia `reproduccion-paquete-mimo-c96da90.json` quedan en el informe.

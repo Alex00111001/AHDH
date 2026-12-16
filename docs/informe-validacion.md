@@ -1,10 +1,10 @@
 # Informe de validación de AHDH
 
-El paquete Windows `87a3c07046d3` está verificado para pruebas controladas. La entrega de la misión completa sigue abierta según los criterios de [requisitos](requisitos.md) y el [estado vivo](../PROJECT_STATE.md).
+El paquete Windows `c96da90b6d61` está verificado para pruebas controladas. La entrega de la misión completa sigue abierta según los criterios de [requisitos](requisitos.md) y el [estado vivo](../PROJECT_STATE.md).
 
 | Capacidad | Evidencia y alcance |
 |---|---|
-| Distribución | Dos compilaciones de `87a3c07046d3` produjeron el mismo SHA-256. Desde una extracción nueva se ejecutaron 25 pruebas y se verificó el diagnóstico de Codex Plus. El código posterior incluye mejoras de vista previa y del lanzador. |
+| Distribución | Dos compilaciones de `c96da90b6d61` produjeron el mismo SHA-256. Desde una extracción nueva pasaron 33 pruebas y se ejecutó MiMo local con la copia independiente de evaluación. El diagnóstico de Codex Plus desde un paquete se verificó en `87a3c07046d3`. |
 | Flujo desde Codex | En el ensayo de una edición local del contrato Python, la vista de revisión mostró el parche y su SHA-256, y el repositorio quedó limpio. |
 | Aprobación y recuperación | La suite de Git comprobó rechazo por revisión distinta, huella alterada y cambios locales solapados. El ensayo del paquete cubrió cancelación desde CLI y GUI, terminación del supervisor y recuperación hasta obtener otro parche verificado. |
 | Persistencia | Desde una copia del estado se consultó la misma cola y se recuperó el mismo parche con la misma huella. |
@@ -22,6 +22,18 @@ El paquete Windows `87a3c07046d3` está verificado para pruebas controladas. La 
 Los artefactos `comparacion-modos.md`, `benchmark-seis-cupo-resumen.json`, `benchmark-ocho-tres-modos.json`, `benchmark-contexto-orden-alterno.json`, `validacion-flujo-codex.json`, `validacion-paquete-doctor.json` y `validacion-recuperacion-87a3c07.txt` se conservan en las salidas del chat. El repositorio de evaluación independiente puede clonarse desde `ahdh-evaluation-typescript.bundle`. Los comandos de reproducción están en el [manual](../README.md) y en la [guía de instalación](instalacion.md).
 
 ## Resultado frente a las metas de la misión
+
+### Reproducción del ensayo local desde Windows
+
+Con Ollama disponible y MiMo 9B ya instalado, ejecutar desde la raíz del paquete extraído. Usar rutas nuevas para el clon y el informe. La configuración de Git se fija solo en el clon para preservar los finales de línea de evaluación.
+
+```powershell
+git clone -c core.autocrlf=false RUTA\ahdh-evaluation-modelos.bundle ..\ahdh-evaluation
+git -C ..\ahdh-evaluation rev-parse --short HEAD
+py -3.12 -m benchmarks.benchmark_full_workflow ..\ahdh-evaluation ..\resultado.json --case GeneratedTestsCase --read fulfilment/pricing.py --ahdh-read fulfilment/pricing.py
+```
+
+La revisión esperada de evaluación es `46da790`. En el clon nuevo, la edición directa pasó en 4,26 s y AHDH pasó en 4,83 s al primer intento, con el parche pendiente de aprobación. Evidencia en `reproduccion-paquete-mimo-c96da90.json`. Este ensayo mide hasta la verificación.
 
 | Meta | Resultado observado |
 |---|---|
