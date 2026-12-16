@@ -201,3 +201,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - El repositorio independiente fija LF desde `c750b8d`. Un clon normal de `ahdh-evaluation-windows.bundle` conservó el árbol limpio con la configuración habitual de Windows y completó ambos recorridos de MiMo. AHDH pasó la verificación en 4,83 s. Evidencia: validacion-clon-windows-c750b8d.json.
 
 - La prueba de enrutamiento confirma que un fallo local anterior no autoriza el paso a Codex si cambian los archivos, los símbolos o el comando verificador. También cubre la revocación del permiso del perfil para nuevas tareas. Pasaron las nueve pruebas de perfiles y enrutamiento sin llamadas a proveedores.
+
+- El benchmark de edición directa frente a AHDH registra el orden y admite `--ahdh-first`. En dos pares con MiMo cargado, referencias idénticas y evaluación `c750b8d`, los cuatro parches pasaron. Directo y AHDH tardaron 3,96 y 4,91 s al ejecutar el directo primero, y 3,96 y 4,97 s con AHDH primero. Evidencias: benchmark-par-orden-direct.json y benchmark-par-orden-ahdh.json. Una tarea, hasta verificación.

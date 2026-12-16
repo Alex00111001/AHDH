@@ -22,6 +22,7 @@ def main():
     parser.add_argument("--ahdh-read", action="append", default=[], help="Read-only reference in the AHDH flow")
     parser.add_argument("--endpoint", default="http://127.0.0.1:11434")
     parser.add_argument("--model", default="mimo-v2.6:9b")
+    parser.add_argument("--ahdh-first", action="store_true", help="Run AHDH before the direct model call")
     args = parser.parse_args()
     repo = args.repo.resolve(strict=True)
     revision = git(repo, "rev-parse", "HEAD").stdout.decode().strip()
@@ -39,9 +40,27 @@ def main():
         "model": args.model, "prompt": "Ready", "stream": False, "think": False,
         "options": {"num_ctx": 8192, "num_predict": 1},
     })
+    if args.ahdh_first:
+        ahdh = run_ahdh(repo, case, args)
+        manual = run_manual(repo, revision, client, model, case, args.read)
+    else:
+        manual = run_manual(repo, revision, client, model, case, args.read)
+        ahdh = run_ahdh(repo, case, args)
+    if git(repo, "status", "--porcelain").stdout or git(repo, "rev-parse", "HEAD").stdout.decode().strip() != revision:
+        raise RuntimeError("The evaluation repository changed")
+    baseline = ahdh["baseline_exit"]
+    if baseline is not None and manual.get("baseline_exit") is not None and baseline != manual["baseline_exit"]:
+        raise RuntimeError("The baseline check differs across flows")
+    with args.output.open("x", encoding="utf-8") as file:
+        json.dump({"case": args.case, "revision": revision,
+                   "order": ["ahdh", "manual"] if args.ahdh_first else ["manual", "ahdh"],
+                   "manual": manual, "ahdh": ahdh}, file, indent=2)
+
+
+def run_manual(repo, revision, client, model, case, references):
     manual_started = perf_counter()
     files = {path: git(repo, "show", f"{revision}:{path}").stdout.decode("utf-8")
-             for path in dict.fromkeys(map(validate_path, [*case["files"], *args.read]))}
+             for path in dict.fromkeys(map(validate_path, [*case["files"], *references]))}
     try:
         manual = evaluate(repo, revision, client, model, case, files)
     except (ValueError, KeyError) as error:
@@ -50,6 +69,10 @@ def main():
     else:
         manual["result"] = "verified" if manual["verification_exit"] == 0 else "verification_failed"
     manual["wall_seconds"] = perf_counter() - manual_started
+    return manual
+
+
+def run_ahdh(repo, case, args):
     with TemporaryDirectory(prefix="ahdh-full-flow-") as directory:
         state = Path(directory)
         manifest = state / "task.json"
@@ -73,16 +96,9 @@ def main():
         wall = perf_counter() - started
         events = cli("show", run["id"])
         metrics = cli("metrics", "--json", run["id"])[0]
-    if git(repo, "status", "--porcelain").stdout or git(repo, "rev-parse", "HEAD").stdout.decode().strip() != revision:
-        raise RuntimeError("The evaluation repository changed")
     baseline = next((event["exit_code"] for event in events if event["event"] == "baseline"), None)
-    if baseline is not None and manual.get("baseline_exit") is not None and baseline != manual["baseline_exit"]:
-        raise RuntimeError("The baseline check differs across flows")
-    with args.output.open("x", encoding="utf-8") as file:
-        json.dump({"case": args.case, "revision": revision, "manual": manual,
-                   "ahdh": {"result": run["status"], "wall_seconds": wall, "metrics": metrics,
-                            "baseline_exit": baseline, "read_only": args.ahdh_read}},
-                  file, indent=2)
+    return {"result": run["status"], "wall_seconds": wall, "metrics": metrics,
+            "baseline_exit": baseline, "read_only": args.ahdh_read}
 
 
 if __name__ == "__main__":
