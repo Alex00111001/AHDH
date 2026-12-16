@@ -1,7 +1,9 @@
+import json
 import unittest
 from unittest.mock import patch
 
 from ahdh.codex_planner import PlannerUnavailable, included_usage, run_structured
+from ahdh.core import propose_with_codex
 
 
 class CodexQuotaTests(unittest.TestCase):
@@ -36,3 +38,14 @@ class CodexQuotaTests(unittest.TestCase):
             with self.assertRaises(PlannerUnavailable):
                 run_structured("Synthetic task", {})
         launch.assert_not_called()
+
+    def test_cloud_editor_does_not_send_raw_verification_output(self):
+        files = {"price.py": "PRICE = 1\n"}
+        diagnostic = {"exit_code": 1, "output": r"Failure at C:\private\path with a synthetic secret"}
+        with patch("ahdh.core.run_structured", return_value=({"edits": []}, {})) as send:
+            propose_with_codex("Update price", files, files, diagnostic)
+        prompt = send.call_args.args[0]
+        self.assertNotIn(diagnostic["output"], prompt)
+        request = json.loads(prompt.split("\n", 1)[1])
+        self.assertEqual(request["verification_failure"], {"exit_code": 1})
+        self.assertEqual(request["files"], files)

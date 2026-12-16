@@ -111,6 +111,8 @@ Si el comando de verificación termina con error, MiMo recibe la versión candid
 
 En la GUI, **Verificación** muestra los intentos y la salida de pruebas. En la CLI, `show ID` muestra los eventos `attempt_verification`. Al agotarse el límite, el estado es `verification_failed` y el último parche queda disponible para diagnóstico sin opción de aprobarlo. Si pasa, el parche queda pendiente de la aprobación habitual.
 
+En el modo de edición con Codex Plus, el reintento recibe el código de salida del verificador. La salida completa se conserva en el historial local.
+
 ## Métricas por tarea
 
 ```powershell
