@@ -75,7 +75,8 @@ def search_entries(repo, revision, scope, exclude=()):
     return [(name, *tracked[name]) for name in candidates]
 
 
-def semantic_search(repo, query, scope, endpoint, model, limit, *, revision=None, slot_owned=False, exclude=(), database=None, record=None):
+def semantic_search(repo, query, scope, endpoint, model, limit, *, revision=None, slot_owned=False,
+                    exclude=(), database=None, record=None, expand_query=True):
     from urllib.parse import urlsplit
 
     if not query.strip() or len(query.encode()) > 1800:
@@ -121,7 +122,7 @@ def semantic_search(repo, query, scope, endpoint, model, limit, *, revision=None
             "prompt": query,
             "options": {"num_ctx": 8192, "num_predict": 64, "temperature": 0, "seed": 42},
             "think": False, "stream": False,
-        }) if len(entries) > MAX_CANDIDATES else {}
+        }) if expand_query and len(entries) > MAX_CANDIDATES else {}
         catalog = shortlist(entries, records, query, expansion.get("response", ""))
         response = generate("ranking", {
             "model": model,

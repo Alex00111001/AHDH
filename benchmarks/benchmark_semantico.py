@@ -27,13 +27,14 @@ def main():
     parser.add_argument("--endpoint", default="http://127.0.0.1:11434")
     parser.add_argument("--literal", action="store_true", help="Measure the literal baseline in the same run")
     parser.add_argument("--model", default="mimo-v2.6:9b")
+    parser.add_argument("--no-expansion", action="store_true", help="Rank candidates without model-generated search terms")
     args = parser.parse_args()
     repo = args.repo.resolve(strict=True)
     revision = git(repo, "rev-parse", "HEAD").stdout.decode().strip()
     with TemporaryDirectory(prefix="ahdh-semantic-index-") as directory:
         cases = evaluate(args, repo, revision, Path(directory) / "index.sqlite")
     with args.output.open("x", encoding="utf-8") as file:
-        json.dump({"revision": revision, "model": args.model, "cases": cases,
+        json.dump({"revision": revision, "model": args.model, "expand_query": not args.no_expansion, "cases": cases,
                    "hits_at_3": sum(case["rank"] is not None for case in cases)},
                   file, ensure_ascii=False, indent=2)
 
@@ -50,7 +51,7 @@ def evaluate(args, repo, revision, database):
                                     "seconds": round(perf_counter() - start, 3)}}
         start = perf_counter()
         result = semantic_search(repo, query, "django", args.endpoint, args.model, 3, revision=revision,
-                                 database=database)
+                                 database=database, expand_query=not args.no_expansion)
         rank = next((index for index, name in enumerate(result["results"], 1) if name == expected), None)
         cases.append({
             "query": query, "expected": expected, "rank": rank,
