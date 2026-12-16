@@ -429,7 +429,8 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
                 if vram is not None:
                     event("model_residency", attempt=number, vram_bytes=vram)
                 writable = {name: candidate[name] for name in context.editable}
-                candidate.update(apply_proposal(attempt_dir, writable, edits))
+                if edits != []:
+                    candidate.update(apply_proposal(attempt_dir, writable, edits))
                 if sum(len(content.encode("utf-8")) for content in candidate.values()) > CONTEXT_BYTES:
                     raise ValueError("La propuesta supera el presupuesto del contexto de edición.")
                 patch = git(attempt_dir, "diff", "--no-ext-diff", "--no-textconv", "--binary", revision).stdout

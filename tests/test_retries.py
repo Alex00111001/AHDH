@@ -10,6 +10,11 @@ from ahdh.metrics import read_metrics
 
 class RetryTests(unittest.TestCase):
     def test_empty_hybrid_proposal_retries_with_baseline_and_reuses_plan(self):
+        for proposal in ([], [{"path": "rate.py", "content": "RATE = 10\n"}]):
+            with self.subTest(proposal=proposal):
+                self.check_empty_proposal_retry(proposal)
+
+    def check_empty_proposal_retry(self, proposal):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
             repo = home / "repo"
@@ -31,7 +36,7 @@ class RetryTests(unittest.TestCase):
                 editor = ollama.return_value
                 editor.resident_vram.return_value = None
                 editor.propose.side_effect = [
-                    ([{"path": "rate.py", "content": "RATE = 10\n"}], {}),
+                    (proposal, {}),
                     ([{"path": "rate.py", "content": "RATE = 11\n"}], {}),
                 ]
                 run, status = execute(task, journal)
