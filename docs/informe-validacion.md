@@ -1,10 +1,10 @@
 # Informe de validación de AHDH
 
-El paquete Windows `17f5b0a37992` está verificado para pruebas controladas. La entrega de la misión completa sigue abierta según los criterios de [requisitos](requisitos.md) y el [estado vivo](../PROJECT_STATE.md).
+El paquete Windows `710fb95a9d9b` está verificado para pruebas controladas. La entrega de la misión completa sigue abierta según los criterios de [requisitos](requisitos.md) y el [estado vivo](../PROJECT_STATE.md).
 
 | Capacidad | Evidencia y alcance |
 |---|---|
-| Distribución | Dos compilaciones de `17f5b0a37992` dieron el mismo SHA-256. Desde una extracción limpia pasaron 43 pruebas, la validación de concurrencia de MiMo y los tres escenarios de recuperación con una ruta de estado corta. Evidencias en `validacion-paquete-17f5b0a.txt` y `validacion-paquete-cola-17f5b0a.json`. El diagnóstico de Codex Plus y una inferencia híbrida se verificaron desde `d1af5c0da4c2`. |
+| Distribución | Dos compilaciones de `710fb95a9d9b` dieron el mismo SHA-256. Desde una extracción limpia pasaron 45 pruebas y el benchmark guardó dos parches verificados en clones de revisión. Evidencias en `validacion-paquete-710fb95.txt` y `validacion-paquete-revision-710fb95.json`. La concurrencia y los tres escenarios de recuperación se verificaron en `17f5b0a37992`, y la inferencia híbrida se verificó en `d1af5c0da4c2`. |
 | Flujo desde Codex | En el ensayo de una edición local del contrato Python, la vista de revisión mostró el parche y su SHA-256, y el repositorio quedó limpio. |
 | Aprobación y recuperación | La suite de Git comprobó rechazo por revisión distinta, huella alterada y cambios locales solapados. El ensayo del paquete cubrió cancelación desde CLI y GUI, terminación del supervisor y recuperación hasta obtener otro parche verificado. |
 | Persistencia | Desde una copia del estado se consultó la misma cola y se recuperó el mismo parche con la misma huella. |

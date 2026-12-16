@@ -319,3 +319,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Dos ejecuciones reales sin `files` ni `symbols` fijaron la vista previa y seleccionaron los archivos esperados para objetivos cualificados de Pricing y Contract. MiMo no superó las pruebas en dos intentos por caso. Pricing falló importes y Contract añadió un campo adicional que rompió el contrato. Ambos repositorios originales quedaron limpios. Evidencias: validacion-edicion-objetivo-cualificado.json y validacion-edicion-objetivo-cualificado-contract.json.
 
 - Un nombre cualificado no reconocido deja de aportar coincidencias por sus fragmentos al resolver el alcance sin manifiesto explícito. Se comprobó que `missing.module.shipping` no elige otra función `shipping` del repositorio. Pasaron 45 pruebas.
+
+- Paquete `710fb95a9d9b` generado dos veces con SHA-256 idéntico. En una extracción nueva pasaron 45 pruebas y el benchmark conservó los parches verificados de ambos recorridos y sus clones para revisión posterior. Evidencias: validacion-paquete-710fb95.txt y validacion-paquete-revision-710fb95.json.
