@@ -255,3 +255,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Dos procesos CLI enviaron simultáneamente tareas de MiMo al mismo clon con diarios separados. Ambas llegaron a revisión. El segundo despacho ocurrió 32 ms después del final del primero y el clon permaneció limpio en la misma revisión. Se guardó la evidencia antes de que el script de comprobación fallara al limpiar su carpeta temporal por una conexión SQLite sin cerrar. Evidencia: validacion-colas-concurrentes-mimo.json.
 
 - Ensayo de concurrencia reproducible con `py -3.12 -m benchmarks.validate_concurrent_queue BUNDLE SALIDA.json`. La repetición pasó con dos procesos CLI reales y MiMo, con limpieza correcta de la carpeta temporal. Evidencia: validacion-colas-concurrentes-reproducible.json.
+
+- Paquete `d1af5c0da4c2` generado dos veces con SHA-256 idéntico. En una extracción nueva pasaron 40 pruebas y la validación de dos procesos CLI con MiMo. Evidencias: validacion-paquete-d1af5c0.txt y validacion-paquete-cola-d1af5c0.json.
