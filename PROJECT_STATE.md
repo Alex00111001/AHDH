@@ -231,3 +231,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - ZIP publicado `a84b6a0d0e86` verificado por SHA-256 y extraído sin modificaciones. Pasaron 36 pruebas y los tres escenarios de recuperación en Windows con MiMo y estado en ruta corta. Evidencia: validacion-paquete-a84b6a0.txt.
 
 - Inferencia híbrida real en producto `be08d54` y evaluación `c750b8d`. Pricing pasó al primer intento, Checkout al segundo y Contract falló tras dos intentos. Hubo un solo plan de Codex Plus por tarea, también cuando MiMo reintentó. Las comprobaciones de cuota registraron ausencia de créditos de pago. Evidencias: validacion-hibrida-be08d54.json y validacion-hibrida-mas-casos-be08d54.json.
+
+- El editor híbrido recibe el objetivo original y el plan de Codex como campos separados. Una prueba verifica que ambos llegan en un reintento sin otra llamada al planificador. Pasaron 36 pruebas durante el cambio. La repetición real de Contract sobre `f04e78d` siguió fallando la verificación. Evidencia: validacion-hibrida-objetivo-f04e78d.json.
