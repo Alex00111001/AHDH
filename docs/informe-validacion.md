@@ -21,19 +21,19 @@ El paquete Windows `c96da90b6d61` está verificado para pruebas controladas. La 
 
 Los artefactos `comparacion-modos.md`, `benchmark-seis-cupo-resumen.json`, `benchmark-ocho-tres-modos.json`, `benchmark-contexto-orden-alterno.json`, `validacion-flujo-codex.json`, `validacion-paquete-doctor.json` y `validacion-recuperacion-87a3c07.txt` se conservan en las salidas del chat. El repositorio de evaluación independiente puede clonarse desde `ahdh-evaluation-typescript.bundle`. Los comandos de reproducción están en el [manual](../README.md) y en la [guía de instalación](instalacion.md).
 
-## Resultado frente a las metas de la misión
+## Reproducción del ensayo local desde Windows
 
-### Reproducción del ensayo local desde Windows
-
-Con Ollama disponible y MiMo 9B ya instalado, ejecutar desde la raíz del paquete extraído. Usar rutas nuevas para el clon y el informe. La configuración de Git se fija solo en el clon para preservar los finales de línea de evaluación.
+Con Ollama disponible y MiMo 9B ya instalado, ejecutar desde la raíz del paquete extraído. Usar rutas nuevas para el clon y el informe. El repositorio de evaluación fija los finales de línea en `.gitattributes`.
 
 ```powershell
-git clone -c core.autocrlf=false RUTA\ahdh-evaluation-modelos.bundle ..\ahdh-evaluation
+git clone RUTA\ahdh-evaluation-windows.bundle ..\ahdh-evaluation
 git -C ..\ahdh-evaluation rev-parse --short HEAD
 py -3.12 -m benchmarks.benchmark_full_workflow ..\ahdh-evaluation ..\resultado.json --case GeneratedTestsCase --read fulfilment/pricing.py --ahdh-read fulfilment/pricing.py
 ```
 
-La revisión esperada de evaluación es `46da790`. En el clon nuevo, la edición directa pasó en 4,26 s y AHDH pasó en 4,83 s al primer intento, con el parche pendiente de aprobación. Evidencia en `reproduccion-paquete-mimo-c96da90.json`. Este ensayo mide hasta la verificación.
+La revisión esperada de evaluación es `c750b8d`. El paquete se comprobó previamente con la revisión `46da790` y un clon con ajuste manual de Git, con evidencia en `reproduccion-paquete-mimo-c96da90.json`. Tras incorporar los atributos al repositorio de evaluación, un clon estándar de Windows volvió a pasar en ambos recorridos desde el repositorio de AHDH. AHDH tardó 4,83 s hasta la verificación y dejó el parche pendiente de aprobación. Evidencia en `validacion-clon-windows-c750b8d.json`.
+
+## Resultado frente a las metas de la misión
 
 | Meta | Resultado observado |
 |---|---|
