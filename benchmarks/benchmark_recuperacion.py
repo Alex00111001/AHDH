@@ -39,11 +39,11 @@ def main():
         for symbol, expected in CASES:
             term = symbol.rsplit(".", 1)[1]
             started = perf_counter()
-            result = git(repo, "grep", "-l", "-z", "-w", "-F", "-e", term, "--", "django", check=False)
+            result = git(repo, "grep", "-l", "-z", "-w", "-F", "-e", term, revision, "--", "django", check=False)
             if result.returncode not in (0, 1):
                 raise RuntimeError(result.stderr.decode(errors="replace"))
             literal_ms = (perf_counter() - started) * 1000
-            literal = {entry.decode() for entry in result.stdout.split(b"\0") if entry}
+            literal = {entry.decode().split(":", 1)[1] for entry in result.stdout.split(b"\0") if entry}
             samples = []
             for _ in range(3):
                 started = perf_counter()
