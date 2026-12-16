@@ -17,6 +17,7 @@ import uuid
 from .context import select_context
 from .core import Task, execute, structural_context_digest
 from .process_tree import ProcessTree
+from .projects import Projects
 from .repository import digest, git
 from .review import RUN_ID
 from .routing import choose_route
@@ -345,6 +346,24 @@ def execute_queued(journal, run):
     parameters = dict(original["task"])
     parameters["repo"] = Path(parameters["repo"])
     task = Task(**parameters)
+    if task.project and "codex-plus" in (task.planner, task.editor):
+        try:
+            profile = Projects(journal).get(task.project)
+            allowed = (
+                Path(profile["repo"]) == task.repo
+                and (task.planner != "codex-plus" or (
+                    profile.get("planner") in ("auto", "codex-plus") and profile.get("allow_cloud") is True
+                ))
+                and (task.editor != "codex-plus" or (
+                    profile.get("editor") == "codex-plus" and profile.get("allow_cloud_source") is True
+                ))
+            )
+        except ValueError:
+            allowed = False
+        if not allowed:
+            journal.record(run, "worker_result", status="planner_blocked",
+                           error="El perfil del proyecto ya no autoriza esta ejecución con Codex.")
+            return run, "planner_blocked"
     parent = journal.events(original["recovered_from"]) if original["recovered_from"] else []
     return execute(task, journal, run=run, revision=original["revision"],
                    scratch=scratch_path(journal, run), previous=parent, expected_context=original.get("context_sha256"))

@@ -108,7 +108,7 @@ class Projects:
             policy = None
             if selected is None and profile.get("verification_paths"):
                 policy = {"paths": profile["verification_paths"], "profiles": profile["verification_profiles"]}
-            return replace(resolved, verification_policy=policy,
+            return replace(resolved, verification_policy=policy, project=profile["name"],
                            auto_cloud=profile["allow_cloud"] if profile["planner"] == "auto" else None)
         if "verification_profile" in task:
             raise ValueError("Selecciona un proyecto para usar un perfil de verificación.")

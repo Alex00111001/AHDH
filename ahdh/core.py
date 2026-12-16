@@ -52,6 +52,7 @@ class Task:
     verification_policy: dict | None = None
     editor: str = "ollama"
     read_only: tuple[str, ...] = ()
+    project: str | None = None
 
     @classmethod
     def load(cls, manifest):

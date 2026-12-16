@@ -217,3 +217,23 @@ class ProjectsTests(unittest.TestCase):
         _, denied = queued()
         self.assertEqual(denied["routing"]["reason"], "cloud_not_authorized")
         self.assertEqual(denied["task"]["planner"], "local")
+
+    def test_worker_blocks_queued_and_recovered_cloud_tasks_after_revocation(self):
+        from ahdh.lifecycle import prepare, recover, run_job
+
+        journal = Journal(self.root / "state")
+        for cloud_settings in (
+            {"planner": "codex-plus", "allow_cloud": True},
+            {"editor": "codex-plus", "allow_cloud_source": True},
+        ):
+            with self.subTest(cloud_settings=cloud_settings):
+                self.registry.save({**self.profile, **cloud_settings}, self.root, replace=True)
+                run = prepare(self.task(), journal)
+                self.registry.save(self.profile, self.root, replace=True)
+                self.assertEqual(run_job(journal, run), "planner_blocked")
+                child = recover(journal, run)
+                self.assertEqual(run_job(journal, child), "planner_blocked")
+                for blocked in (run, child):
+                    events = journal.events(blocked)
+                    self.assertNotIn("started", [event["event"] for event in events])
+                    self.assertIn("ya no autoriza", events[-1]["error"])
