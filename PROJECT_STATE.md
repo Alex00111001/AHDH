@@ -263,3 +263,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - El comparador de evaluación `3916f4d` agrega bytes de contexto preparados y repetidos para las ocho tareas pareadas. Local 1792/7250, híbrido 605/5554 y cloud 0/4163. El híbrido repitió un 66,2 % menos de bytes que el local en esta batería. El porcentaje mide reenvíos de archivos idénticos y queda pendiente la comparación con el flujo convencional. Evidencias: benchmark-ocho-contexto-repetido.json y ahdh-evaluation-contexto.bundle.
 
 - Una prueba con Git real verificó el rechazo íntegro de un parche de dos archivos cuando el segundo contenía trabajo local. Tras retirar el cambio simulado, la aprobación aplicó los dos archivos y conservó HEAD. Pasaron 41 pruebas.
+
+- Las métricas de texto de la CLI y la ventana muestran las lecturas registradas del cupo de la cuenta Codex por etapa. Se comprobó el formato compartido en la suite y la CLI sobre el diario de la ejecución híbrida real del paquete. Pasaron 42 pruebas. Los porcentajes son lecturas de cuenta, sin atribución de consumo a la tarea.

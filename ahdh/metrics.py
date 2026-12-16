@@ -231,10 +231,18 @@ def format_metrics(items):
         (r["id"][:12], count(r["context"]["selected_bytes"]), count(r["context"]["editor_prepared_bytes"]),
          count(r["context"]["editor_repeated_bytes"])) for r in items
     ]
+    quotas = [
+        (r["id"][:12], {"planning": "Planificación", "editing": "Edición"}.get(snapshot["stage"], snapshot["stage"]),
+         ", ".join(f"{label} {percent:g} %" for label, percent in snapshot["used_percent"].items()),
+         {True: "Sí", False: "No"}.get(snapshot["paid_credits"], "—"))
+        for r in items for snapshot in r["codex"]["quota_snapshots"]
+    ]
     return ("Tiempos en segundos\n" + table(
         ("Ejecución", "Modo", "Cola", "Total activo", "Codex", "MiMo total", "Búsqueda", "Pruebas", "Espera revisión", "Hasta aplicar"), timing)
         + "\n\nTokens de entrada/salida\n" + table(
         ("Ejecución", "Codex (E/S)", "MiMo total (E/S)", "Búsqueda (E/S)", "Reintentos", "Memoria comprometida (MiB)", "VRAM modelo (MiB)", "Resultado"), models)
         + "\n\nContexto en bytes\n" + table(
             ("Ejecución", "Seleccionado", "Preparado para edición", "Repetido"), contexts)
+        + ("\n\nCupo de la cuenta Codex al consultar\n" + table(
+            ("Ejecución", "Etapa", "Cupo usado", "Créditos de pago"), quotas) if quotas else "")
         + "\n\n— sin dato registrado · * conteo parcial")

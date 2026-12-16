@@ -8,6 +8,18 @@ from ahdh.metrics import format_metrics, read_metrics
 
 
 class MetricsTests(unittest.TestCase):
+    def test_formats_observed_codex_account_quota_separately_from_tokens(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = Journal(Path(directory))
+            journal.record("hybrid", "started", planner="codex-plus")
+            journal.record("hybrid", "planning", provider="codex-plus")
+            journal.record("hybrid", "plan", used_percent={"primary": 23.5}, paid_credits=False)
+            journal.record("hybrid", "review")
+            report = format_metrics([read_metrics(journal, "hybrid")])
+        self.assertIn("Cupo de la cuenta Codex al consultar", report)
+        self.assertIn("Planificación", report)
+        self.assertIn("primary 23.5 %", report)
+
     def test_search_tokens_count_toward_mimo_but_not_editor_retries(self):
         with tempfile.TemporaryDirectory() as directory:
             journal = Journal(Path(directory))
