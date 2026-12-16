@@ -21,6 +21,17 @@ El paquete Windows `87a3c07046d3` está verificado para pruebas controladas. La 
 
 Los artefactos `comparacion-modos.md`, `benchmark-seis-cupo-resumen.json`, `benchmark-ocho-tres-modos.json`, `benchmark-contexto-orden-alterno.json`, `validacion-flujo-codex.json`, `validacion-paquete-doctor.json` y `validacion-recuperacion-87a3c07.txt` se conservan en las salidas del chat. El repositorio de evaluación independiente puede clonarse desde `ahdh-evaluation-typescript.bundle`. Los comandos de reproducción están en el [manual](../README.md) y en la [guía de instalación](instalacion.md).
 
+## Resultado frente a las metas de la misión
+
+| Meta | Resultado observado |
+|---|---|
+| Reducir el consumo cloud en 50 % | En la batería de ocho tareas, el híbrido registró 127 432 tokens de entrada de Codex frente a 128 516 en modo cloud, una reducción observada del 0,84 %. El local usó cero tokens cloud y pasó cinco tareas. Los tokens de entrada son una medida de volumen, no una medición directa de cupo o coste. |
+| Reducir el tiempo de desarrollo en 30 % | Falta una comparación de extremo a extremo con revisión humana. Los pilotos miden hasta verificación. En el piloto de contexto idéntico, ambos parches pasaron en 4,17 s manual y 4,83 s con AHDH. |
+| Alcanzar 85 % de aceptación local al primer intento | MiMo pasó 3/8 al primer intento en la batería ampliada, un 37,5 %. Híbrido pasó 6/8 y cloud 8/8 al primer intento. |
+| Reducir el contexto redundante en 60 % | El piloto de selección automática midió un 41 % menos de tokens de entrada en una tarea frente a una selección manual. Con la misma referencia en ambos lados, el volumen fue idéntico y ambos parches pasaron. Falta medir la redundancia sobre una muestra de tareas y reintentos. |
+| Trazar el 100 % de los requisitos críticos | Hay evidencias de alcance, revisión Git, verificación y aprobación. Falta enlazar y comprobar todos los requisitos críticos de la misión. |
+| Introducir cero regresiones críticas | El verificador de generación de pruebas cubre dos regresiones inducidas. Los resultados permiten evaluar esas regresiones concretas. Sigue pendiente una revisión integral de seguridad y defectos críticos. |
+
 ## Criterios pendientes
 
 Quedan la comparación con un flujo convencional completo, la evaluación de Aider y de embeddings con un modelo real, la validación estructural en más repositorios y lenguajes y la revisión integral de seguridad. Las pruebas publicadas miden escenarios concretos y las conclusiones de rendimiento se limitan a esas muestras.
