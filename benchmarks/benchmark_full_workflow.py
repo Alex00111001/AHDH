@@ -25,7 +25,7 @@ def main():
     parser.add_argument("--model", default="mimo-v2.6:9b")
     parser.add_argument("--ahdh-first", action="store_true", help="Run AHDH before the direct model call")
     parser.add_argument("--patch-dir", type=Path, help="New directory for verified patches from both flows")
-    parser.add_argument("--retain-review", action="store_true", help="Keep an isolated AHDH clone and journal in the patch directory")
+    parser.add_argument("--retain-review", action="store_true", help="Keep isolated review clones and the AHDH journal in the patch directory")
     args = parser.parse_args()
     if args.retain_review and args.patch_dir is None:
         parser.error("--retain-review requires --patch-dir")
@@ -68,6 +68,9 @@ def main():
         raise RuntimeError("The baseline check differs across flows")
     patches = {path.stem: {"file": path.name, "sha256": digest(path.read_bytes())}
                for path in patch_dir.glob("*.patch")} if patch_dir else {}
+    if args.retain_review and "manual" in patches:
+        manual_repo = review_clone(repo, revision, patch_dir / "manual-repo")
+        manual["review"] = {"repo": str(manual_repo)}
     with args.output.open("x", encoding="utf-8") as file:
         json.dump({"case": args.case, "revision": revision,
                    "order": ["ahdh", "manual"] if args.ahdh_first else ["manual", "ahdh"],
@@ -89,12 +92,16 @@ def run_manual(repo, revision, client, model, case, references, patch_output=Non
     return manual
 
 
+def review_clone(repo, revision, clone):
+    git(clone.parent, "clone", "--no-local", "--no-checkout", "--", str(repo), str(clone))
+    git(clone, "checkout", "--detach", revision)
+    return clone
+
+
 def run_ahdh(repo, revision, case, args):
     review = None
     if args.retain_review:
-        clone = args.patch_dir / "ahdh-repo"
-        git(args.patch_dir, "clone", "--no-local", "--no-checkout", "--", str(repo), str(clone))
-        git(clone, "checkout", "--detach", revision)
+        clone = review_clone(repo, revision, args.patch_dir / "ahdh-repo")
         state = args.patch_dir / "ahdh-state"
         state.mkdir()
         repo = clone
