@@ -303,3 +303,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Informe con protocolo pareado hasta aplicación y verificación posterior, casos y revisión fijados, alternancia de orden y registro diferenciado de revisión activa y espera. La ejecución con revisión humana sigue pendiente.
 
 - Un clon nuevo de `ahdh-evaluation-adaptive-summary.bundle` (`97682c7`) reprodujo el benchmark adaptativo completo con `--auto` sobre producto `070949d`. Pasaron 8/8, con JavaScript como único caso derivado a Codex. El informe registró 77,23 s activos, una llamada de Codex con 16666 tokens de entrada y ningún crédito de pago habilitado. Evidencia: benchmark-auto-bundle-97682c7.json.
+
+- La comprobación de permiso del perfil se registra antes del evento que cuenta una llamada de planificación o edición. En la prueba de revocación durante el verificador, las métricas registraron solo la solicitud efectuada y los bytes de esa solicitud. Pasaron 43 pruebas.

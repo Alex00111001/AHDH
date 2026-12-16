@@ -241,6 +241,7 @@ class ProjectsTests(unittest.TestCase):
     def test_worker_rechecks_cloud_permission_before_retry(self):
         from unittest.mock import patch
         from ahdh.lifecycle import execute_queued, prepare, scratch_path
+        from ahdh.metrics import read_metrics
 
         repo = self.root / "repo"
         (repo / "rate.py").write_bytes(b"RATE = 5\n")
@@ -263,5 +264,8 @@ class ProjectsTests(unittest.TestCase):
               )) as editor):
             self.assertEqual(execute_queued(journal, run), (run, "planner_blocked"))
         editor.assert_called_once()
+        metrics = read_metrics(journal, run)
+        self.assertEqual(metrics["codex"]["calls"], 1)
+        self.assertEqual(metrics["context"]["editor_prepared_bytes"], len(b"RATE = 5\n"))
         self.assertIn("ya no autoriza", journal.events(run)[-1]["error"])
         self.assertEqual(git(repo, "status", "--porcelain").stdout, b"")
