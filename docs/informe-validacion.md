@@ -32,6 +32,31 @@ Los artefactos `comparacion-modos.md`, `benchmark-seis-cupo-resumen.json`, `benc
 | Trazar el 100 % de los requisitos críticos | Hay evidencias de alcance, revisión Git, verificación y aprobación. Falta enlazar y comprobar todos los requisitos críticos de la misión. |
 | Introducir cero regresiones críticas | El verificador de generación de pruebas cubre dos regresiones inducidas. Los resultados permiten evaluar esas regresiones concretas. Sigue pendiente una revisión integral de seguridad y defectos críticos. |
 
+## Criterios de terminado
+
+| Criterio | Evidencia actual | Estado |
+|---|---|---|
+| Arquitectura definitiva documentada | [Arquitectura](arquitectura.md), [contratos](contratos.md) y [decisiones](decisiones.md). | Parcial. Falta reconciliar las decisiones pendientes con la entrega. |
+| Requisitos obligatorios implementados o limitaciones aceptadas | [Estado por capacidad](../PROJECT_STATE.md). | Abierto. Quedan actividades y límites sin aceptación final. |
+| CLI operativa | Validación de vista previa, cola y parche desde Codex. | Verificado en Windows. |
+| GUI operativa | Ejecución, revisión y recuperación mediante la ventana Tk. Codex es la interfaz de uso elegida. | Verificado en escenarios de evaluación. |
+| Motor de contexto operativo | Símbolos, imports, caché y fragmentos en Python; análisis opcional con edición por símbolo en JavaScript y TypeScript. | Verificado en los lenguajes y tareas probados. |
+| Memoria persistente operativa | Cola, perfiles, diario y restauración del parche desde otro directorio de estado. | Verificado. |
+| Enrutamiento adaptativo operativo | El piloto con inferencia real escaló tras un fallo comparable con consentimiento. | Verificado para esa política. Falta una evaluación amplia de decisiones. |
+| Ejecución local operativa | MiMo editó y verificó parches locales. Comparación exploratoria con Qwen. | Verificado. |
+| Integraciones cloud autorizadas | Codex Plus produjo planes y parches en la batería y se comprobó la política de cuota. | Verificado para el CLI oficial con Plus. |
+| Verificación automatizada integrada | Pruebas sobre base y candidato, perfiles por impacto y controles de integridad Git. | Verificado. |
+| Observabilidad | Tiempos, tokens, reintentos, memoria, estado de cupo y espera de revisión. | Verificado para las métricas publicadas. |
+| Recuperación tras interrupción | Prueba del paquete con caída del supervisor y cancelación desde CLI y GUI. | Verificado en Windows. |
+| Pruebas críticas satisfactorias | 31 pruebas automatizadas y casos reales de aprobación y recuperación. | Parcial. Falta ejecución integral sobre la revisión de entrega. |
+| Vulnerabilidades críticas conocidas resueltas | [Modelo inicial de amenazas](contratos.md#modelo-de-amenazas-inicial) y controles de edición, cuota, parche y repositorio. | Abierto. Falta la revisión integral de seguridad. |
+| Benchmarks reproducibles | Comparación pareada, informes de los tres modos y repositorio Git independiente. | Parcial. Queda la comparación de desarrollo completo. |
+| Documentación de operación y mantenimiento | [Manual](../README.md) y [guía de instalación, respaldo y actualización](instalacion.md). | Disponible. |
+| Instalación reproducible en Windows | ZIP identificado por commit y SHA-256, verificado desde una extracción limpia. | Verificado en el entorno probado. |
+| Uso en distintos proyectos sin cambiar el núcleo | Evaluación independiente en tres lenguajes y recuperación de contexto sobre Django. | Verificado para los casos probados. |
+| Implementación funcional con evidencia real | Diarios de inferencia real local, híbrida y cloud. Las simulaciones de regresión se identifican en los puntos de control. | Verificado para los recorridos documentados. |
+| APIs de pago opcionales | Modo local operativo sin cuenta cloud y rutas remotas verificadas con el cupo incluido. | Verificado. |
+| Informe final | Este informe conserva evidencias, resultados y límites. | Parcial. El informe de cierre depende de los criterios abiertos. |
 ## Criterios pendientes
 
 Quedan la comparación con un flujo convencional completo, la evaluación de Aider y de embeddings con un modelo real, la validación estructural en más repositorios y lenguajes y la revisión integral de seguridad. Las pruebas publicadas miden escenarios concretos y las conclusiones de rendimiento se limitan a esas muestras.

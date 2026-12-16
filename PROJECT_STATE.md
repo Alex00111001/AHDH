@@ -6,18 +6,18 @@ Fase actual: validación tecnológica e implementación por dependencias. La mis
 |---|---|---|
 | AHDH-00 | Inventario y herramientas | Windows, GPU y modelos locales medidos. Aider y RepoMap están documentados y siguen pendientes de una comparación directa. |
 | AHDH-01 | Arquitectura | Existen la [arquitectura](docs/arquitectura.md), los [contratos y el modelo inicial de amenazas](docs/contratos.md) y el [registro de decisiones](docs/decisiones.md). Falta reconciliarlos con la implementación final y cerrar la revisión de seguridad. |
-| AHDH-02 | Interfaces y ciclo de vida | CLI y ventana propia comparten cola, perfiles, historial y aprobación por huella y revisión. El paquete `4eba9dd876cc` pasó cancelación, recuperación tras interrupción y lectura del respaldo. El usuario eligió Codex como interfaz de uso. Queda verificar y documentar el flujo de invocación desde Codex. |
-| AHDH-03 | Contexto | Python, símbolos, imports, fragmentos, deduplicación, caché incremental y recuperación con MiMo verificados. Django aporta evidencia en 159 040 líneas. Faltan la cobertura representativa multilenguaje y la comparación con embeddings y RepoMap. |
+| AHDH-02 | Interfaces y ciclo de vida | CLI y ventana propia comparten cola, perfiles, historial y aprobación por huella y revisión. El paquete `4eba9dd876cc` pasó cancelación, recuperación tras interrupción y lectura del respaldo. El usuario eligió Codex como interfaz de uso. El flujo Codex hasta revisión se verificó con huella de vista previa y parche. |
+| AHDH-03 | Contexto | Python, símbolos, imports, fragmentos, deduplicación, caché incremental y recuperación con MiMo verificados. Django aporta evidencia en 159 040 líneas. JavaScript y TypeScript disponen de análisis opcional, con edición por símbolo y caché probadas. Queda comparar embeddings y RepoMap. |
 | AHDH-04 | Ejecución | Modos MiMo local, híbrido y Codex Plus verificados en CLI y GUI. El enrutamiento adaptativo con consentimiento se verificó con inferencia real. Falta validarlo con una muestra representativa de decisiones. |
 | AHDH-05 | Verificación y observabilidad | Perfiles, selección por rutas y consumidores Python, reintentos y métricas de tiempo, tokens y memoria están operativos. Falta ampliar los escenarios de riesgo y medir calidad y regresiones sistemáticamente. |
-| AHDH-06 | Benchmarks | Piloto pareado de frío y caliente con 32/32 parches. Batería independiente de seis tareas, con 5/6 local, 4/6 híbrido y 6/6 cloud en una ejecución por modo. Falta comparar con el flujo convencional equivalente y evaluar la representatividad. |
+| AHDH-06 | Benchmarks | Piloto pareado de frío y caliente con 32/32 parches. Batería independiente de ocho tareas, con 5/8 local, 7/8 híbrido y 8/8 cloud en una ejecución por modo. Falta comparar con el flujo convencional equivalente y evaluar la representatividad. |
 | AHDH-07 | Distribución y operación | Paquete Windows con SHA-256, [instalación y actualización](docs/instalacion.md) y [manual de uso](README.md). La prueba de respaldo conservó la cola y la huella del parche. Quedan la evidencia integral de la revisión final y el informe de entrega. |
 
-La Definición de Terminado sigue abierta. La suite del commit `5f6f117` pasó sus 15 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
+La Definición de Terminado sigue abierta. La suite actual pasó 31 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
 
 ## Siguiente unidad
 
-Publicar una prueba reproducible del ciclo de vida desde el paquete de Windows. Verificar el flujo de uso desde Codex. Completar la comparación con el flujo convencional y evaluar nuevas opciones de contexto con el mismo corpus antes de adoptar dependencias.
+Completar la comparación de flujo convencional con intervención humana, evaluar Aider y embeddings, y cerrar la revisión de seguridad. La [matriz de cierre](docs/informe-validacion.md#criterios-de-terminado) vincula las evidencias disponibles con la misión.
 
 ## Checkpoints
 
