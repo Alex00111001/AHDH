@@ -44,3 +44,16 @@ py -3.12 -m benchmarks.validate_windows_recovery 'C:\Apps\AHDH' 'C:\Datos\AHDH-e
 ```
 
 La prueba necesita Ollama y MiMo disponibles localmente. Abre un servicio de prueba en un puerto local y crea repositorios sintéticos. La ejecución comprueba cancelación desde CLI y GUI, terminación del supervisor, cierre de procesos descendientes y recuperación hasta obtener un parche verificado. Cierra el resto de ejecuciones de AHDH antes de iniciarla, ya que el turno de ejecución se comparte en Windows.
+
+## Revertir manualmente un parche aplicado
+
+Este procedimiento se verificó para un parche aplicado al directorio de trabajo, con HEAD todavía en la revisión aprobada y sin cambios posteriores en las rutas del parche. Obtén la revisión y el SHA-256 de `ahdh show ID` y asigna a `$parche` la ruta absoluta de `artifacts\ID.patch` en el directorio de estado.
+
+Desde el repositorio, verifica que `git rev-parse HEAD` coincide con la revisión aprobada y que `Get-FileHash -Algorithm SHA256 $parche` coincide con la huella registrada. Revisa `git diff` y `git diff --cached` para las rutas afectadas. Continúa únicamente si el parche es todo el cambio de trabajo en esas rutas y el índice no contiene cambios en ellas.
+
+```powershell
+git apply --reverse --check -- $parche
+if ($LASTEXITCODE -eq 0) { git apply --reverse -- $parche }
+```
+
+Comprueba luego `git status --short` y `git diff`. Si HEAD cambió, el parche ya se confirmó mediante un commit o hay trabajo adicional en esas rutas, este procedimiento requiere revisar el historial y los cambios antes de operar. El diario de AHDH conserva el evento histórico de aplicación.
