@@ -323,3 +323,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Paquete `710fb95a9d9b` generado dos veces con SHA-256 idéntico. En una extracción nueva pasaron 45 pruebas y el benchmark conservó los parches verificados de ambos recorridos y sus clones para revisión posterior. Evidencias: validacion-paquete-710fb95.txt y validacion-paquete-revision-710fb95.json.
 
 - Extracción limpia del ZIP `710fb95a9d9b`: pasaron los tres escenarios de recuperación con MiMo, con estado en ruta corta. Se verificaron cancelación CLI, cancelación GUI y terminación del supervisor, con cierre de descendientes y recuperación hasta revisión. Evidencia: validacion-recuperacion-710fb95.txt.
+
+- Prueba con una ventana Tk real y un proceso CLI que enviaron simultáneamente tareas al mismo clon con diarios separados. Las dos tareas de MiMo pasaron. La CLI se despachó 34 ms después de finalizar la GUI, con el clon limpio. Evidencia: validacion-cola-cli-gui-87b0b4d.json. Los botones de la ventana se accionaron mediante automatización.
