@@ -241,3 +241,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Si un símbolo no aparece en un repositorio con JavaScript o TypeScript y falta configurar el analizador, AHDH explica el requisito y ofrece seleccionar explícitamente el archivo. Prueba con Git real confirma ambos casos. Se corrigió el aislamiento de las pruebas de entorno para conservar valores vacíos de configuración de Git en Windows. Pasaron 38 pruebas.
 
 - Rendimiento del índice en Django `f38c858` y producto `a7b6b8e`, 885 archivos Python y 159 040 líneas. Recuperó 6/6 referencias esperadas de tres símbolos conocidos. Primera consulta con caché vacía en 6,46 s y ocho consultas posteriores entre 314 y 390 ms. Evidencia: benchmark-django-a7b6b8e.json.
+
+- Comparación de búsqueda conceptual sobre seis consultas de Django `f38c858`. MiMo recuperó 5/6 referencias entre las tres primeras en 20,02 s acumulados, Qwen 3/6 en 14,06 s y la búsqueda literal 0/6. El benchmark registra revisión y modelo. Cada recorrido combina expansión de consulta, selección estructural y clasificación. Evidencias: benchmark-django-conceptual-mimo-v2.6.json y benchmark-django-conceptual-qwen3.5.json.

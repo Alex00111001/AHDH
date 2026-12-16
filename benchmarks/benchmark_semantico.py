@@ -33,7 +33,8 @@ def main():
     with TemporaryDirectory(prefix="ahdh-semantic-index-") as directory:
         cases = evaluate(args, repo, revision, Path(directory) / "index.sqlite")
     with args.output.open("x", encoding="utf-8") as file:
-        json.dump({"cases": cases, "hits_at_3": sum(case["rank"] is not None for case in cases)},
+        json.dump({"revision": revision, "model": args.model, "cases": cases,
+                   "hits_at_3": sum(case["rank"] is not None for case in cases)},
                   file, ensure_ascii=False, indent=2)
 
 
