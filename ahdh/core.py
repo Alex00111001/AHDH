@@ -3,6 +3,7 @@
 from contextlib import closing, nullcontext
 from dataclasses import dataclass
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -287,8 +288,11 @@ def verifier_command(args):
 
 def verify(checkout, args):
     command = verifier_command(args)
+    env = {name: value for name, value in os.environ.items()
+           if name.upper() != "OLLAMA_API_KEY"
+           and not name.upper().startswith(("OPENAI_", "AZURE_OPENAI_", "CODEX_", "CHATGPT_"))}
     with tempfile.TemporaryFile() as output:
-        run = subprocess.run(command, cwd=checkout, stdout=output,
+        run = subprocess.run(command, cwd=checkout, env=env, stdout=output,
                              stderr=subprocess.STDOUT, timeout=90)
         size = output.seek(0, 2)
         output.seek(max(0, size - MAX_VERIFICATION_BYTES))

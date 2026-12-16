@@ -221,3 +221,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Informe actualizado con evidencia y límites para los once requisitos de seguridad y aislamiento de la sección J. La suite completa de `e1de13c` pasó 35 pruebas. Siguen abiertos el confinamiento de verificadores, el tratamiento de datos sensibles en archivos ordinarios y diagnósticos, y la reversión posterior a la aplicación.
 
 - Reversión manual verificada sobre el parche real de MiMo del clon de evaluación. `git apply --reverse --check` y la reversión restauraron el archivo de pruebas y conservaron el cambio ajeno en README preparado en el índice, con HEAD intacto. Procedimiento en la guía de instalación. Evidencia: validacion-reversion-parche-mimo.json.
+
+- Los verificadores ya no heredan variables de OpenAI, Azure OpenAI, Codex y ChatGPT ni la clave de Ollama. Una prueba con un proceso hijo de Python verificó la ausencia de cinco valores sintéticos y la disponibilidad de una variable ordinaria. Pasaron 36 pruebas. La restricción cubre herencia de entorno, con permisos de archivos y red pendientes.
