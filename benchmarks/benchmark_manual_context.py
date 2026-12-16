@@ -11,7 +11,7 @@ from ahdh.core import Ollama, apply_proposal, verify
 from ahdh.repository import git
 
 
-def evaluate(repo, revision, client, model, case, files):
+def evaluate(repo, revision, client, model, case, files, patch_output=None):
     started = perf_counter()
     with TemporaryDirectory(prefix="ahdh-context-pair-") as directory:
         checkout = Path(directory) / "checkout"
@@ -24,6 +24,9 @@ def evaluate(repo, revision, client, model, case, files):
         generation_seconds = perf_counter() - request_started
         apply_proposal(checkout, {path: files[path] for path in case["files"]}, edits)
         result, diagnostic = verify(checkout, args)
+        if result == 0 and patch_output is not None:
+            patch_output.write_bytes(git(checkout, "diff", "--no-ext-diff", "--no-textconv",
+                                         "--binary", revision).stdout)
     return {
         "source_bytes": sum(len(content.encode()) for content in files.values()),
         "files": sorted(files), "baseline_exit": baseline, "verification_exit": result,

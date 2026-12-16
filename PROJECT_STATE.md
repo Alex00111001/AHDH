@@ -305,3 +305,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Un clon nuevo de `ahdh-evaluation-adaptive-summary.bundle` (`97682c7`) reprodujo el benchmark adaptativo completo con `--auto` sobre producto `070949d`. Pasaron 8/8, con JavaScript como único caso derivado a Codex. El informe registró 77,23 s activos, una llamada de Codex con 16666 tokens de entrada y ningún crédito de pago habilitado. Evidencia: benchmark-auto-bundle-97682c7.json.
 
 - La comprobación de permiso del perfil se registra antes del evento que cuenta una llamada de planificación o edición. En la prueba de revocación durante el verificador, las métricas registraron solo la solicitud efectuada y los bytes de esa solicitud. Pasaron 43 pruebas.
+
+- El benchmark de edición directa y AHDH admite `--patch-dir` para conservar los parches verificados y sus huellas para revisión posterior. En GeneratedTestsCase, MiMo produjo dos parches byte a byte idénticos y ambos pasaron. Evidencia: benchmark-par-parches.json. La exportación conserva los parches, no el diario temporal de aprobación.
