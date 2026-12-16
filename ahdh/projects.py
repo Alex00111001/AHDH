@@ -12,7 +12,7 @@ from .repository import git, validate_path
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,47}")
 PROFILE_FIELDS = {"name", "repo", "verify", "model", "endpoint", "planner", "max_attempts", "allow_cloud", "verification_profiles", "verification_paths", "editor", "allow_cloud_source"}
-TASK_FIELDS = {"version", "project", "objective", "files", "symbols", "semantic_scope", "verification_profile"}
+TASK_FIELDS = {"version", "project", "objective", "files", "symbols", "semantic_scope", "verification_profile", "read_only"}
 
 
 class Projects:

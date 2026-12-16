@@ -291,13 +291,13 @@ def dependency_fragment(text, names, budget):
 
 
 
-def select_context(repo, revision, explicit, symbols, objective, database=None, *, include_consumers=False):
+def select_context(repo, revision, explicit, symbols, objective, database=None, *, include_consumers=False, read_only=()):
 
     clock = time.perf_counter_ns()
 
     tracked = repository_files(repo, revision)
 
-    for name in explicit:
+    for name in (*explicit, *read_only):
 
         if name not in tracked or tracked[name][1] > MAX_FILE_BYTES:
 
@@ -374,6 +374,13 @@ def select_context(repo, revision, explicit, symbols, objective, database=None, 
         raise ValueError("Demasiados archivos editables. Acota los símbolos de la tarea.")
 
 
+
+    if {name.casefold() for name in editable} & {name.casefold() for name in read_only}:
+        raise ValueError("Un archivo editable también se declaró como referencia.")
+    for name in read_only:
+        if name not in reasons:
+            roots.append(name)
+        reasons.setdefault(name, []).append("read_only")
 
     selected = []
 

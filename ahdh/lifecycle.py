@@ -42,7 +42,7 @@ def resolve_verification(task, journal, revision, context=None):
         return task, None
     if context is None:
         context = select_context(task.repo, revision, task.files, task.symbols, task.objective,
-                                 database=journal.root / "context-index.sqlite", include_consumers=True)
+                                 database=journal.root / "context-index.sqlite", include_consumers=True, read_only=task.read_only)
     impacted = (*context.editable, *context.consumers)
     matches = {
         name: [path for path in impacted if any(
@@ -67,7 +67,7 @@ def resolve_verification(task, journal, revision, context=None):
 def resolve_preview(task, journal, revision):
     context = select_context(task.repo, revision, task.files, task.symbols, task.objective,
                              database=journal.root / "context-index.sqlite",
-                             include_consumers=bool(task.verification_policy))
+                             include_consumers=bool(task.verification_policy), read_only=task.read_only)
     task, verification = resolve_verification(task, journal, revision, context)
     task, routing = choose_route(task, journal, revision)
     preview = {

@@ -51,6 +51,7 @@ class Task:
     verify_additional: tuple[tuple[str, ...], ...] = ()
     verification_policy: dict | None = None
     editor: str = "ollama"
+    read_only: tuple[str, ...] = ()
 
     @classmethod
     def load(cls, manifest):
@@ -71,6 +72,13 @@ class Task:
         files = tuple(validate_path(p) for p in paths)
         if len(files) > 8 or len({p.casefold() for p in files}) != len(files):
             raise ValueError("Especifica hasta ocho archivos distintos.")
+        references = data.get("read_only", [])
+        if (not isinstance(references, list) or len(references) > 8
+                or not all(isinstance(name, str) for name in references)):
+            raise ValueError("read_only admite hasta ocho rutas.")
+        read_only = tuple(validate_path(name) for name in references)
+        if len({name.casefold() for name in (*files, *read_only)}) != len(files) + len(read_only):
+            raise ValueError("Los archivos editables y las referencias deben tener rutas distintas.")
         names = data.get("symbols", [])
         if not isinstance(names, list) or len(names) > 16 or not all(
                 isinstance(name, str) and all(part.isidentifier() for part in name.split("."))
@@ -105,7 +113,7 @@ class Task:
                                        or planner != "local" or semantic_scope is not None):
             raise ValueError("La edición cloud requiere allow_cloud_source=true, sin planificador externo ni búsqueda Ollama.")
         return cls(repo, objective, files, symbols, tuple(verify), model, endpoint,
-                   planner, attempts, semantic_scope=semantic_scope, verify_additional=additional, editor=editor)
+                   planner, attempts, semantic_scope=semantic_scope, verify_additional=additional, editor=editor, read_only=read_only)
 
 
 def local_endpoint(value):
@@ -337,7 +345,7 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
         revision = revision or git(task.repo, "rev-parse", "--verify", "HEAD^{commit}").stdout.decode().strip()
         event("started", repo=str(task.repo), revision=revision, model=task.model, objective=task.objective, planner=task.planner)
         context = select_context(task.repo, revision, task.files, task.symbols, task.objective,
-                                 database=journal.root / "context-index.sqlite")
+                                 database=journal.root / "context-index.sqlite", read_only=task.read_only)
         if expected_context is not None and expected_context != structural_context_digest(
                 context.editable, context.metadata, context.omitted):
             raise ValueError("El contexto estructural cambió desde la vista previa. Genera una nueva tarea.")
