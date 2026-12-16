@@ -321,3 +321,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Un nombre cualificado no reconocido deja de aportar coincidencias por sus fragmentos al resolver el alcance sin manifiesto explícito. Se comprobó que `missing.module.shipping` no elige otra función `shipping` del repositorio. Pasaron 45 pruebas.
 
 - Paquete `710fb95a9d9b` generado dos veces con SHA-256 idéntico. En una extracción nueva pasaron 45 pruebas y el benchmark conservó los parches verificados de ambos recorridos y sus clones para revisión posterior. Evidencias: validacion-paquete-710fb95.txt y validacion-paquete-revision-710fb95.json.
+
+- Extracción limpia del ZIP `710fb95a9d9b`: pasaron los tres escenarios de recuperación con MiMo, con estado en ruta corta. Se verificaron cancelación CLI, cancelación GUI y terminación del supervisor, con cierre de descendientes y recuperación hasta revisión. Evidencia: validacion-recuperacion-710fb95.txt.
