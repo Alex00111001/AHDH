@@ -35,7 +35,7 @@ class ReviewTests(unittest.TestCase):
             ("started", {"repo": str(self.repo), "revision": self.revision}),
             ("context", {"editable": ["price.py"]}),
             ("patch", {"sha256": self.fingerprint}),
-            ("verified", {"exit_code": 0}),
+            ("verified", {"exit_code": 0, "output": "OK"}),
             ("review", {}),
         ):
             self.journal.record(self.run_id, event, **details)
@@ -64,6 +64,71 @@ class ReviewTests(unittest.TestCase):
         self.commit("New revision")
         with self.assertRaises(ReviewError):
             apply_review(self.journal, self.run_id, self.fingerprint)
+        self.assertEqual(self.target.read_bytes(), b"PRICE = 1\n")
+        self.assertEqual(git(self.repo, "status", "--porcelain").stdout, b"")
+
+    def test_gui_declines_and_blocks_approval_after_revision_changes(self):
+        import tkinter as tk
+        from tkinter import ttk
+        from unittest.mock import patch
+
+        from ahdh.gui import launch
+
+        try:
+            window = tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(f"Tk is unavailable: {error}")
+        window.withdraw()
+        errors = []
+        statuses = []
+
+        def widgets(parent):
+            for child in parent.winfo_children():
+                yield child
+                yield from widgets(child)
+
+        def start():
+            buttons = {widget.cget("text"): widget for widget in widgets(window)
+                       if isinstance(widget, ttk.Button)}
+            status = next(widget.cget("textvariable") for widget in widgets(window)
+                          if isinstance(widget, ttk.Label) and widget.cget("textvariable"))
+            buttons["Abrir revisión…"].invoke()
+            approve = buttons["Aprobar y aplicar…"]
+            approve.invoke()
+            statuses.append(window.getvar(status))
+            self.commit("Revision changed after GUI review")
+            approve.invoke()
+
+            def check_rejection():
+                message = window.getvar(status)
+                if "La revisión Git cambió" in message:
+                    statuses.append(message)
+                    window.destroy()
+                else:
+                    window.after(50, check_rejection)
+
+            check_rejection()
+
+        def drive():
+            try:
+                start()
+            except Exception as error:
+                errors.append(error)
+                window.destroy()
+
+        window.after(0, drive)
+        window.after(5000, window.destroy)
+        with (patch("ahdh.gui.tk.Tk", return_value=window),
+              patch("ahdh.gui.simpledialog.askstring", return_value=self.run_id),
+              patch("ahdh.gui.messagebox.askyesno", side_effect=[False, True]) as confirm):
+            launch(self.journal)
+
+        self.assertFalse(errors)
+        self.assertEqual(confirm.call_count, 2)
+        self.assertEqual(len(statuses), 2)
+        self.assertEqual(statuses[0], "Aplicación cancelada.")
+        self.assertIn(self.fingerprint, confirm.call_args.args[1])
+        self.assertFalse({"approved", "applied"} & {event["event"] for event in self.journal.events(self.run_id)})
         self.assertEqual(self.target.read_bytes(), b"PRICE = 1\n")
         self.assertEqual(git(self.repo, "status", "--porcelain").stdout, b"")
 
