@@ -299,3 +299,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Evaluación independiente `666c2b3` incorpora `evaluate.py PRODUCTO SALIDA.json --auto`. Guarda el resultado local previo y el motivo de enrutamiento cuando se usa Codex. Generación de pruebas llegó a revisión en local y JavaScript pasó en híbrido después de fallar en local. Evidencias: validacion-runner-auto-666c2b3.json y ahdh-evaluation-auto.bundle.
 
 - El informe adaptativo de evaluación `97682c7` agrega duración activa y tokens de ambas fases, conserva los valores desconocidos y enumera los casos derivados a Codex. Reprocesar el informe real de dos tareas dio 23,43 s activos, una llamada a Codex y cuatro a MiMo. Evidencia y código de reproducción en ahdh-evaluation-adaptive-summary.bundle y validacion-runner-auto-666c2b3.json.
+
+- Informe con protocolo pareado hasta aplicación y verificación posterior, casos y revisión fijados, alternancia de orden y registro diferenciado de revisión activa y espera. La ejecución con revisión humana sigue pendiente.

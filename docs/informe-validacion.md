@@ -50,6 +50,17 @@ La revisión esperada de evaluación es `c750b8d`. El paquete se comprobó previ
 | Trazar el 100 % de los requisitos críticos | Hay evidencias de alcance, revisión Git, verificación y aprobación. Falta enlazar y comprobar todos los requisitos críticos de la misión. |
 | Introducir cero regresiones críticas | El verificador de generación de pruebas cubre dos regresiones inducidas. Los resultados permiten evaluar esas regresiones concretas. Sigue pendiente una revisión integral de seguridad y defectos críticos. |
 
+## Comparación de tiempo total con revisión humana
+
+Usar las ocho tareas del repositorio de evaluación en la revisión `c750b8d`. Cada par parte de dos clones limpios con el mismo commit, objetivo, restricciones, referencias disponibles y verificador. En el recorrido convencional, la persona selecciona el contexto y trabaja con MiMo mediante su herramienta habitual. En AHDH usa MiMo en modo local para medir el efecto del flujo con el mismo editor. Registrar herramienta, versión, modelo y estado inicial de carga. Alternar el orden de los recorridos y registrar la persona que los realiza con un identificador de sesión.
+
+1. Iniciar el cronómetro cuando se abre el objetivo. Registrar tiempo de selección y preparación, generación y reintentos, verificación, revisión activa y aplicación.
+2. Terminar cuando el parche aprobado se haya aplicado al clon y el verificador posterior confirme el resultado. Usar el mismo límite de tiempo y de intentos en ambos recorridos. Registrar los fallos y rechazos sin sustituir sus tiempos por cero.
+3. Guardar revisión, identificador de tarea, orden, estado del modelo, tiempos por etapa, resultado de pruebas, decisión de revisión y huella del parche. Conservar los tiempos de espera y revisión activa por separado. La espera del diario de AHDH puede incluir pausas ajenas a la revisión.
+4. Calcular la diferencia pareada de tiempo total en las tareas aceptadas en ambos recorridos. Publicar también cuántas tareas pasaron, fallaron o agotaron el tiempo en cada recorrido. Registrar el consumo cloud en un ensayo separado si el flujo convencional utiliza Codex.
+
+Los ensayos automatizados existentes aportan tiempos hasta verificación. La medición de revisión activa y la comparación completa requieren una sesión con una persona.
+
 ## Criterios de terminado
 
 | Criterio | Evidencia actual | Estado |
