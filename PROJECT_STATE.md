@@ -189,3 +189,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Arquitectura actualizada con el flujo validado desde Codex, la vista previa protegida, el índice Python/TypeScript, las tres rutas de ejecución y la frontera de confianza del verificador. Se conservan los criterios de validación y las decisiones técnicas pendientes.
 
 - Dos regresiones de aprobación cubiertas con Git real. AHDH rechaza aplicar sobre un archivo con cambios preparados aunque el árbol de trabajo coincida con la base. También rechaza un parche con huella válida cuando su ruta queda fuera del alcance editable. Pasaron 33 pruebas.
+
+- Comparación con Aider definida en docs/decisiones.md mediante dos ensayos, recuperación con RepoMap y edición con el mismo MiMo. Se confirmó que Aider no está disponible en PATH ni en Python 3.12 y que Ollama no respondía en el puerto local durante la comprobación. Continúa pendiente la ejecución.

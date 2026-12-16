@@ -27,3 +27,11 @@ SQLite permanece como almacenamiento local y Git como identidad inmutable del tr
 
 Cada tarea conserva el commit, la selección y la verificación. Los parches se revisan y aprueban por huella y se aplican contra la revisión esperada. La cola, el grupo de procesos Windows y la verificación del árbol protegen concurrencia y cancelación. Las políticas de acceso, amenazas de verificadores y sanitización de contenido forman parte de la siguiente evaluación integral.
 
+## Comparación pendiente con Aider
+
+RepoMap ordena archivos y símbolos mediante un grafo de dependencias y ajusta la selección a un presupuesto de contexto. Puede evaluarse por separado de la edición. Medir su recuperación sobre las mismas consultas y revisiones que el índice de AHDH, con referencias esperadas, cobertura entre los tres primeros resultados y volumen del mapa. [RepoMap](https://aider.chat/docs/repomap.html)
+
+Para comparar la edición completa, ejecutar Aider por lote con MiMo mediante `ollama_chat/` y AHDH en modo local. Usar copias desechables independientes de la misma revisión de evaluación, el mismo objetivo, archivos editables, referencias y verificadores. Desactivar los commits automáticos de Aider y registrar el diff de cada copia. Alternar el orden, separar las repeticiones en frío y caliente, registrar el contexto efectivo y medir duración, tokens disponibles y parches que pasan al primer intento. [Ollama](https://aider.chat/docs/llms/ollama.html) · [Ejecución por lote](https://aider.chat/docs/scripting.html)
+
+Comprobación del 16 de diciembre de 2026. Aider no estaba disponible en PATH ni como paquete de Python 3.12. La consulta a Ollama en el puerto local 11434 devolvió conexión rechazada. La compatibilidad con MiMo y los resultados de ambos ensayos siguen pendientes de ejecución.
+
