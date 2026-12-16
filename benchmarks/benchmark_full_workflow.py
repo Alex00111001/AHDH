@@ -97,8 +97,9 @@ def run_ahdh(repo, case, args):
         events = cli("show", run["id"])
         metrics = cli("metrics", "--json", run["id"])[0]
     baseline = next((event["exit_code"] for event in events if event["event"] == "baseline"), None)
+    error = next((event["error"] for event in reversed(events) if "error" in event), None)
     return {"result": run["status"], "wall_seconds": wall, "metrics": metrics,
-            "baseline_exit": baseline, "read_only": args.ahdh_read}
+            "baseline_exit": baseline, "read_only": args.ahdh_read, "error": error}
 
 
 if __name__ == "__main__":
