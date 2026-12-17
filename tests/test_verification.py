@@ -13,7 +13,7 @@ from unittest.mock import patch
 from uuid import uuid4
 from zipfile import ZipFile
 
-from ahdh.core import Journal, verify, verify_task
+from ahdh.core import Journal, apply_proposal, verify, verify_task
 from ahdh.credentials import sanitized_output_tail
 from ahdh.metrics import read_metrics
 from ahdh.repository import git
@@ -64,6 +64,22 @@ class VerificationTests(unittest.TestCase):
             self.assertEqual(tasks(journal)[0]["status"], "queued")
             self.assertEqual([event["event"] for event in journal.events(edit_id)], ["queued"])
             self.assertEqual(git(repo, "status", "--porcelain").stdout, b"")
+
+    def test_mixed_proposal_is_rejected_before_any_file_is_written(self):
+        with tempfile.TemporaryDirectory() as directory:
+            checkout = Path(directory).resolve()
+            original = {"rate.py": "RATE = 5\n", "shipping.py": "FEE = 3\n",
+                        "reference.md": "The reference stays read-only.\n"}
+            for path, content in original.items():
+                (checkout / path).write_bytes(content.encode("utf-8"))
+            proposal = [{"path": "rate.py", "content": "RATE = 6\n"},
+                        {"path": "reference.md", "content": "Changed without authorization.\n"}]
+
+            with self.assertRaisesRegex(ValueError, "fuera de alcance"):
+                apply_proposal(checkout, {path: original[path] for path in ("rate.py", "shipping.py")}, proposal)
+
+            for path, content in original.items():
+                self.assertEqual((checkout / path).read_bytes(), content.encode("utf-8"))
 
     def test_verifier_process_does_not_inherit_model_credentials(self):
         variables = {
