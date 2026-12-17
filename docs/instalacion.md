@@ -35,7 +35,7 @@ El ZIP se construye a partir del commit indicado y tiene un comprobante SHA-256.
 
 ## Pedir una revisión a Codex
 
-Abre un parche verificado y pulsa **Revisar con IA…**. Confirma el envío del objetivo y del diff. En la CLI, la confirmación es explícita:
+Abre un parche verificado y pulsa **Revisar con IA…**. Confirma el envío del objetivo, el diff y el resultado de verificación. El resultado incluye el estado aprobado del parche y, cuando existe, el código de salida de la revisión base. La salida de las pruebas se conserva en el diario local. En la CLI, la confirmación es explícita:
 
 ```powershell
 py -3.12 -m ahdh review-ai ID --allow-cloud-source

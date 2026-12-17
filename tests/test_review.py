@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 import tempfile
@@ -51,6 +52,8 @@ class ReviewTests(unittest.TestCase):
     def test_ai_review_requires_consent_and_caches_without_approval(self):
         from ahdh.ai_review import REVIEW_MODEL, review_with_codex
 
+        self.journal.record(self.run_id, "baseline", exit_code=1, output="private baseline diagnostic")
+
         with patch("ahdh.ai_review.run_structured", return_value=(
                 {"summary": "Check the rate.", "findings": []},
                 {"paid_credits": False, "usage": {"input_tokens": 131, "output_tokens": 17}})) as send:
@@ -65,6 +68,10 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(first, again)
         self.assertEqual(first["model"], REVIEW_MODEL)
         send.assert_called_once()
+        prompt = send.call_args.args[0]
+        payload = json.loads(prompt.split("\n", 1)[1])
+        self.assertEqual(payload["verification"], {"patch_passed": True, "baseline_exit_code": 1})
+        self.assertNotIn("private baseline diagnostic", prompt)
         events = [row["event"] for row in self.journal.events(self.run_id)]
         self.assertEqual(events.count("ai_review"), 1)
         metrics = read_metrics(self.journal, self.run_id)

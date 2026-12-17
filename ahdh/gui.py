@@ -321,7 +321,7 @@ def launch(journal):
         review = reviewed
         if not messagebox.askyesno(
             "Revisión con Codex Plus",
-            f"¿Enviar el objetivo y el parche a {REVIEW_MODEL} para recibir observaciones?\n\nSHA-256: {review.sha256}",
+            f"¿Enviar el objetivo, el parche y los resultados de verificación a {REVIEW_MODEL}?\n\nSHA-256: {review.sha256}",
             parent=root, default="no",
         ):
             return

@@ -36,7 +36,8 @@ def main():
     review.add_argument("id")
     ai_review = commands.add_parser("review-ai", help="Pedir una revisión consultiva del parche a Codex Plus")
     ai_review.add_argument("id")
-    ai_review.add_argument("--allow-cloud-source", action="store_true", help="Autorizar el envío del parche")
+    ai_review.add_argument("--allow-cloud-source", action="store_true",
+                           help="Autorizar el envío del objetivo, el parche y el resultado de verificación")
     apply = commands.add_parser("apply", help="Aplicar un parche previamente revisado")
     apply.add_argument("id")
     apply.add_argument("--approve-sha256", required=True, help="Huella exacta del parche aprobado")
