@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import tempfile
 
-from .appcontainer import run, temporary_profile
+from .appcontainer import run, temporary_profile, verifier_profile_name
 from .context import repository_files
 
 
@@ -24,7 +24,7 @@ def copy_runtime(executable, destination):
     return destination / executable.name
 
 
-def run_verifier(checkout, revision, command, output):
+def run_verifier(checkout, revision, verification_run, command, output):
     executable = Path(command[0])
     kind = executable.name.casefold()
     if kind not in {"python.exe", "node.exe"}:
@@ -32,7 +32,8 @@ def run_verifier(checkout, revision, command, output):
     if kind == "python.exe" and not all((executable.parent / name).is_dir() for name in ("Lib", "DLLs")):
         raise ValueError("AppContainer necesita una instalación estándar de Python con Lib y DLLs.")
     environment = {key: os.environ[key] for key in ("SystemRoot", "USERPROFILE", "LOCALAPPDATA")}
-    with tempfile.TemporaryDirectory(prefix="ahdh-isolated-") as directory, temporary_profile() as (sid, sid_text):
+    profile = verifier_profile_name(verification_run)
+    with tempfile.TemporaryDirectory(prefix="ahdh-isolated-") as directory, temporary_profile(profile) as (sid, sid_text):
         root = Path(directory).resolve()
         payload = root / "input"
         tree = payload / "checkout"

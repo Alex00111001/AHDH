@@ -14,6 +14,7 @@ import sys
 import time
 import uuid
 
+from .appcontainer import remove_profile, verifier_profile_name
 from .codex_planner import PlannerUnavailable
 from .context import select_context
 from .core import Task, execute, structural_context_digest
@@ -159,6 +160,9 @@ def scratch_path(journal, run):
 
 def cleanup(journal, run):
     scratch = scratch_path(journal, run)
+    queued = queued_event(journal.events(run))
+    if queued and queued["task"].get("verification_isolation") == "appcontainer":
+        remove_profile(verifier_profile_name(run))
     def remove_read_only(function, path, error):
         target = Path(path)
         if (not isinstance(error, PermissionError) or target.is_symlink()

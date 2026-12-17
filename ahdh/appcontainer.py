@@ -72,9 +72,21 @@ def checked(result):
     return result
 
 
+def verifier_profile_name(run):
+    if len(run) != 32 or any(char not in "0123456789abcdef" for char in run):
+        raise ValueError("Identificador de perfil AppContainer no válido.")
+    return "AHDH.Verifier." + run
+
+
+def remove_profile(name):
+    result = delete_profile(name)
+    if result:
+        raise OSError(f"No se pudo eliminar AppContainer (HRESULT 0x{result & 0xffffffff:08x}).")
+
+
 @contextmanager
-def temporary_profile():
-    name = "AHDH.Verifier." + uuid.uuid4().hex
+def temporary_profile(name=None):
+    name = name or verifier_profile_name(uuid.uuid4().hex)
     sid = POINTER()
     result = create_profile(name, name, "AHDH temporary verifier", None, 0, c.byref(sid))
     if result:
@@ -88,9 +100,7 @@ def temporary_profile():
             local_free(c.cast(text, POINTER))
     finally:
         free_sid(sid)
-        result = delete_profile(name)
-        if result:
-            raise OSError(f"No se pudo eliminar AppContainer (HRESULT 0x{result & 0xffffffff:08x}).")
+        remove_profile(name)
 
 
 @contextmanager

@@ -296,7 +296,7 @@ def verifier_command(args):
     raise ValueError("Usa la ruta al ejecutable instalado, no un alias de ejecución de Windows.")
 
 
-def verify(checkout, args, *, isolated_revision=None):
+def verify(checkout, args, *, isolated_revision=None, verification_run=None):
     command = verifier_command(args)
     env = {name: value for name, value in os.environ.items()
            if name.upper() != "OLLAMA_API_KEY"
@@ -306,19 +306,22 @@ def verify(checkout, args, *, isolated_revision=None):
             status = subprocess.run(command, cwd=checkout, env=env, stdout=output,
                                     stderr=subprocess.STDOUT, timeout=90).returncode
         else:
-            status = run_verifier(checkout, isolated_revision, command, output)
+            status = run_verifier(checkout, isolated_revision, verification_run, command, output)
         size = output.seek(0, 2)
         output.seek(max(0, size - MAX_VERIFICATION_BYTES))
         return status, output.read(MAX_VERIFICATION_BYTES).decode("utf-8", errors="replace")
 
 
-def verify_task(checkout, task, record, attempt, revision, expected_patch=b""):
+def verify_task(checkout, task, record, attempt, revision, expected_patch=b"", verification_run=None):
     commands = (task.verify, *task.verify_additional)
     isolated = getattr(task, "verification_isolation", "trusted") == "appcontainer"
     outputs = []
     for index, command in enumerate(commands, 1):
         clock = time.perf_counter_ns()
-        status, output = verify(checkout, command, isolated_revision=revision) if isolated else verify(checkout, command)
+        if isolated:
+            status, output = verify(checkout, command, isolated_revision=revision, verification_run=verification_run)
+        else:
+            status, output = verify(checkout, command)
         elapsed = time.perf_counter_ns() - clock
         head = git(checkout, "rev-parse", "--verify", "HEAD^{commit}").stdout.decode().strip()
         if head != revision:
@@ -391,7 +394,7 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
             git(Path(scratch), "clone", "--no-local", "--no-checkout", "--", str(task.repo), str(checkout))
             git(checkout, "checkout", "--detach", revision)
             clock = time.perf_counter_ns()
-            before, baseline_log = verify_task(checkout, task, event, 0, revision)
+            before, baseline_log = verify_task(checkout, task, event, 0, revision, b"", run)
             event("baseline", exit_code=before, output=baseline_log, elapsed_ns=time.perf_counter_ns() - clock)
             editor = Ollama(task.endpoint, task.model) if task.editor == "ollama" else None
             model = editor.local_model() if editor else None
@@ -480,7 +483,7 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
                     continue
                 event("candidate", attempt=number, sha256=digest(patch))
                 clock = time.perf_counter_ns()
-                after, output = verify_task(attempt_dir, task, event, number, revision, patch)
+                after, output = verify_task(attempt_dir, task, event, number, revision, patch, run)
                 verify_ns = time.perf_counter_ns() - clock
                 event("attempt_verification", attempt=number, exit_code=after, output=output,
                       elapsed_ns=verify_ns)
