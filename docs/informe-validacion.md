@@ -132,3 +132,7 @@ La revisión `a09f891` del producto comparó la llamada directa a MiMo con el fl
 La llamada directa aprobó 4/6 y AHDH 2/6. Las medianas de ejecución de 3,99 s y 4,78 s incluyen casos fallidos. Los dos recorridos aprobaron juntos las dos pasadas de GeneratedTestsCase. En Checkout, el directo pasó 2/2 al enviar pricing.py antes de inventory.py y 0/2 al invertir ese orden para igualar el contexto de AHDH. El control demuestra sensibilidad al orden en esa tarea bajo la configuración ensayada. La prueba no mide selección humana, aprobación ni aplicación. Evidencia: `benchmark-flujo-automatizado-56/resumen.json`.
 
 Para reproducir cada pareja, ejecuta [el comparador](../benchmarks/benchmark_full_workflow.py) con la revisión de evaluación indicada, `--case` y los argumentos `--read` en el orden registrado en el informe. Añade `--ahdh-first` para empezar por AHDH.
+
+### Prioridad de importaciones mencionadas en el objetivo
+
+La comparación entre `35cf1dc` y `0f56a84` usó la revisión de evaluación `2640a76` y el mismo MiMo. En los seis casos Python, la aceptación final se mantuvo en 6/6 y la del primer intento pasó de 4/6 a 5/6. Checkout conservó los 971 bytes de código y pasó con una llamada en lugar de dos. El total de entrada Python bajó de 3704 a 2862 tokens. Son dos pasadas de una batería pequeña. JavaScript falló en ambas y TypeScript se detuvo antes de inferencia porque el analizador opcional no estaba configurado. Evidencia: `benchmark-orden-dependencias-resumen.json`.
