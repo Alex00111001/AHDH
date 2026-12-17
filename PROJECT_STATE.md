@@ -13,11 +13,11 @@ Fase actual: validación tecnológica e implementación por dependencias. La mis
 | AHDH-06 | Benchmarks | Piloto pareado de frío y caliente con 32/32 parches. Batería independiente de ocho tareas, con 5/8 local, 7/8 híbrido y 8/8 cloud en una ejecución por modo. Falta comparar con el flujo convencional equivalente y evaluar la representatividad. |
 | AHDH-07 | Distribución y operación | Paquete Windows con SHA-256, [instalación y actualización](docs/instalacion.md) y [manual de uso](README.md). La prueba de respaldo conservó la cola y la huella del parche. Quedan la evidencia integral de la revisión final y el informe de entrega. |
 
-La Definición de Terminado sigue abierta. La suite actual pasó 31 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
+La Definición de Terminado sigue abierta. La suite actual pasó 49 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
 
 ## Siguiente unidad
 
-Completar la comparación de flujo convencional con intervención humana, evaluar Aider y embeddings, y cerrar la revisión de seguridad. La [matriz de cierre](docs/informe-validacion.md#criterios-de-terminado) vincula las evidencias disponibles con la misión.
+Continuar con la validación automatizada y cerrar la revisión de seguridad. La comparación con intervención humana queda aplazada por decisión del usuario. Aider y embeddings siguen pendientes de evaluación directa. La [matriz de cierre](docs/informe-validacion.md#criterios-de-terminado) vincula las evidencias disponibles con la misión.
 
 ## Checkpoints
 
@@ -359,3 +359,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - `verification_isolation=appcontainer` disponible en manifiestos y perfiles, fijado por la vista previa y el criterio de comparabilidad del enrutamiento. El worker lanzó los verificadores reales Python y Node en copias de solo lectura: cada base falló y cada candidato pasó con MiMo local. En JavaScript se usó el objetivo diagnóstico explícito de redondeo. Conservó limpio el repositorio y dejó ambos parches en revisión. Evidencia: validacion-appcontainer-worker.json. Queda validar la retirada del perfil en caída forzada del supervisor.
 
 - El perfil de AppContainer se identifica por ejecución y la limpieza del supervisor vuelve a retirarlo de forma idempotente. Una prueba terminó un proceso que había creado su perfil, comprobó que seguía ocupado y verificó que podía crearse de nuevo tras la limpieza. También pasó una tarea completa de MiMo con verificación aislada. Pasaron 49 pruebas. Evidencia real: validacion-appcontainer-perfil-por-tarea.json.
+
+- En Windows se terminó el supervisor con el verificador Python aislado y su hijo activos. Ambos procesos finalizaron. La recuperación limpió el perfil de AppContainer y los archivos temporales, y llevó el parche de MiMo a revisión. Git conservó la revisión y el árbol limpio. Evidencia y reproducción: `validacion-appcontainer-caida-supervisor.json` y `validacion-appcontainer-caida-supervisor.py`.
