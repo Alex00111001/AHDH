@@ -38,6 +38,29 @@ class ProjectsTests(unittest.TestCase):
         self.registry.save({**self.profile, "max_attempts": 3}, self.root, replace=True)
         self.assertEqual(self.task().max_attempts, 3)
 
+    def test_persistent_project_references_are_read_only_and_can_be_replaced(self):
+        from ahdh.lifecycle import preview_task
+
+        repo = self.root / "repo"
+        (repo / "rate.py").write_text("RATE = 5\n", encoding="utf-8")
+        (repo / "requirements.md").write_text("Preserve the rate contract.\n", encoding="utf-8")
+        git(repo, "add", ".")
+        git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "Rules")
+        journal = Journal(self.root / "state")
+        self.registry.save({**self.profile, "read_only": ["requirements.md"]}, self.root)
+        self.registry = Projects(journal)
+
+        current = preview_task(self.task(files=["rate.py"]), journal)
+        self.assertEqual(current["editable"], ["rate.py"])
+        self.assertFalse(current["context"]["requirements.md"]["editable"])
+        self.assertEqual(current["context"]["requirements.md"]["reasons"], ["read_only"])
+
+        override = preview_task(self.task(files=["rate.py"], read_only=[]), journal)
+        self.assertNotIn("requirements.md", override["context"])
+        self.assertNotEqual(current["sha256"], override["sha256"])
+        with self.assertRaisesRegex(ValueError, "rutas distintas"):
+            self.task(files=["requirements.md"])
+
     def test_cloud_requires_consent_and_task_cannot_override_profile(self):
         with self.assertRaisesRegex(ValueError, "allow_cloud"):
             self.registry.save({**self.profile, "planner": "codex-plus"}, self.root)
