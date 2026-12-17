@@ -408,3 +408,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - La revisión aplicó un parche verificado a archivos con finales CRLF bajo dos configuraciones de Git: `core.autocrlf=true` y el atributo por ruta `eol=crlf`. Se conservaron los finales originales, HEAD y el índice. Evidencia: pruebas de revisión en Windows.
 
 - Los perfiles pueden guardar referencias versionadas de solo lectura para reutilizar requisitos, decisiones y contratos en otras sesiones. Un manifiesto puede reemplazar la lista para su tarea. En una prueba real, una nueva invocación CLI recuperó el perfil y MiMo leyó de `requirements.md` el valor exigido, modificó solo `rate.py` y llegó a revisión en una llamada con Git limpio. Pasaron 62 pruebas. Evidencia: `validacion-perfil-referencias-mimo.json`.
+
+- La prueba automatizada Tk guardó un perfil con requisitos, cerró la ventana y abrió otra. La segunda ventana ejecutó una tarea que heredó el documento una sola vez como referencia. MiMo produjo el cambio de valor y el parche pasó a revisión con Git limpio. Evidencia: `validacion-perfil-referencias-gui.json` y su script.
