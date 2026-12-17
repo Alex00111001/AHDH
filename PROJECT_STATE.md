@@ -13,7 +13,7 @@ Fase actual: validación tecnológica e implementación por dependencias. La mis
 | AHDH-06 | Benchmarks | Piloto pareado de frío y caliente con 32/32 parches. Batería independiente de ocho tareas, con 5/8 local, 7/8 híbrido y 8/8 cloud en una ejecución por modo. Falta comparar con el flujo convencional equivalente y evaluar la representatividad. |
 | AHDH-07 | Distribución y operación | Paquete Windows con SHA-256, [instalación y actualización](docs/instalacion.md) y [manual de uso](README.md). La prueba de respaldo conservó la cola y la huella del parche. Quedan la evidencia integral de la revisión final y el informe de entrega. |
 
-La Definición de Terminado sigue abierta. La suite actual pasó 59 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
+La Definición de Terminado sigue abierta. La suite actual pasó 61 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
 
 ## Siguiente unidad
 
@@ -404,3 +404,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - El comparador de embeddings acepta corpus y consultas propios con `--scope` y `--cases`. Qwen3 Embedding sobre 737 archivos Django recuperó 5/6 en inglés y 3/6 en español, con las mismas seis referencias. En un segundo corpus, 21 archivos del núcleo de AHDH `9eeae18`, acertó 6/6 en tareas bilingües distintas. Se conservaron los manifiestos de consultas y los informes `benchmark-embeddings-django-en-es.json` y `benchmark-embeddings-ahdh-en-es.json`.
 
 - Dos procesos CLI intentaron aplicar simultáneamente el mismo parche con la misma huella. Hubo una única aprobación y aplicación y un rechazo. El parche quedó en el árbol de trabajo con HEAD y el índice intactos. Se conserva la prueba de rechazo de un parche de varios archivos antes de tocar ninguno si uno contiene cambios locales. Pasaron 59 pruebas.
+
+- La revisión aplicó un parche verificado a archivos con finales CRLF bajo dos configuraciones de Git: `core.autocrlf=true` y el atributo por ruta `eol=crlf`. Se conservaron los finales originales, HEAD y el índice. Evidencia: pruebas de revisión en Windows.

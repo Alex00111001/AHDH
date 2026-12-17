@@ -73,6 +73,24 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(git(self.repo, "diff", "--cached", "--name-only").stdout, b"")
         self.assertEqual(git(self.repo, "rev-parse", "HEAD").stdout.decode().strip(), self.revision)
 
+    def test_review_applies_patch_with_windows_autocrlf(self):
+        git(self.repo, "config", "core.autocrlf", "true")
+        self.assert_applied_with_crlf()
+
+    def test_review_applies_patch_with_git_eol_attribute(self):
+        attributes = self.repo / ".git" / "info" / "attributes"
+        attributes.parent.mkdir(exist_ok=True)
+        attributes.write_bytes(b"price.py text eol=crlf\n")
+        self.assert_applied_with_crlf()
+
+    def assert_applied_with_crlf(self):
+        self.target.write_bytes(b"PRICE = 1\r\n")
+
+        self.assertEqual(apply_review(self.journal, self.run_id, self.fingerprint), ["price.py"])
+        self.assertEqual(self.target.read_bytes(), b"PRICE = 2\r\n")
+        self.assertEqual(git(self.repo, "diff", "--cached", "--name-only").stdout, b"")
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD").stdout.decode().strip(), self.revision)
+
     def test_rejects_artifact_altered_after_verification(self):
         self.artifact.write_bytes(self.artifact.read_bytes() + b"\n")
         with self.assertRaises(ReviewError):
