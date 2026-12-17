@@ -17,6 +17,43 @@ class RetryTests(unittest.TestCase):
     def test_syntax_error_retries_from_original_file(self):
         self.check_empty_proposal_retry([{"path": "rate.py", "content": "RATE = }\n"}], syntax_error=True)
 
+    def test_recovery_reuses_plan_only_with_the_same_context_order(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            repo = home / "repo"
+            repo.mkdir()
+            git(repo, "init", "-q", "--template=")
+            (repo / "rate.py").write_text("RATE = 10\n", encoding="utf-8")
+            (repo / "contract.md").write_text("Change only the rate.\n", encoding="utf-8")
+            git(repo, "add", ".")
+            git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "Base")
+            task = Task.from_data({
+                "version": 1, "repo": "repo", "objective": "Set RATE to 11",
+                "files": ["rate.py"], "read_only": ["contract.md"], "verify": ["verify.exe"],
+                "planner": "codex-plus", "max_attempts": 1,
+            }, home)
+            journal = Journal(home / "state")
+            with (patch("ahdh.core.plan", return_value=("Change the rate", {})) as planner,
+                  patch("ahdh.core.Ollama") as ollama,
+                  patch("ahdh.core.verify", side_effect=[(1, "Base"), (0, "OK")] * 3)):
+                ollama.return_value.resident_vram.return_value = None
+                ollama.return_value.propose.return_value = ([{"path": "rate.py", "content": "RATE = 11\n"}], {})
+                first, status = execute(task, journal)
+                self.assertEqual(status, "review")
+                previous = journal.events(first)
+
+                same, status = execute(task, journal, previous=previous)
+                self.assertEqual(status, "review")
+                self.assertTrue(read_metrics(journal, same)["codex"]["reused_plan"])
+                planner.assert_called_once()
+
+                context = next(e for e in previous if e["event"] == "context")
+                context["files"] = dict(reversed(list(context["files"].items())))
+                reordered, status = execute(task, journal, previous=previous)
+                self.assertEqual(status, "review")
+                self.assertFalse(read_metrics(journal, reordered)["codex"]["reused_plan"])
+                self.assertEqual(planner.call_count, 2)
+
     def check_empty_proposal_retry(self, proposal, syntax_error=False):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)

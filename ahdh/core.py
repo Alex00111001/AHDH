@@ -420,7 +420,9 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
             if task.planner == "codex-plus":
                 prior_context = next((entry for entry in previous if entry["event"] == "context"), {})
                 prior_plan = next((entry for entry in previous if entry["event"] == "plan"), {})
-                if prior_context.get("files") == context.metadata and prior_plan.get("instruction"):
+                prior_files = prior_context.get("files", {})
+                if (prior_files == context.metadata and list(prior_files) == list(context.files)
+                        and prior_plan.get("instruction")):
                     planner_instruction = prior_plan["instruction"]
                     event("plan", instruction=planner_instruction, reused=True)
                 else:

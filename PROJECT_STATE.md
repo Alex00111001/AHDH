@@ -13,7 +13,7 @@ Fase actual: validación tecnológica e implementación por dependencias. La mis
 | AHDH-06 | Benchmarks | Piloto pareado de frío y caliente con 32/32 parches. Batería independiente de ocho tareas, con 5/8 local, 7/8 híbrido y 8/8 cloud en una ejecución por modo. Falta comparar con el flujo convencional equivalente y evaluar la representatividad. |
 | AHDH-07 | Distribución y operación | Paquete Windows con SHA-256, [instalación y actualización](docs/instalacion.md) y [manual de uso](README.md). La prueba de respaldo conservó la cola y la huella del parche. Quedan la evidencia integral de la revisión final y el informe de entrega. |
 
-La Definición de Terminado sigue abierta. La suite actual pasó 67 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
+La Definición de Terminado sigue abierta. La suite actual pasó 68 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
 
 ## Siguiente unidad
 
@@ -452,3 +452,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - `check` y la recuperación de una comprobación ejecutan únicamente su propia tarea aunque compartan el diario con ediciones pendientes. Se conserva el turno global de ejecución. La prueba CLI mantuvo la edición previa en cola sin despacharla y confirmó cero llamadas a modelos.
 
 - Las nuevas vistas previas fijan también el orden del contexto estructural. La cola lo conserva al recuperar y el trabajador lo compara antes de inferencia. Una prueba invirtió el orden con las mismas huellas de archivo y confirmó el rechazo antes de editar. Los diarios anteriores siguen usando su comprobación de contenido.
+
+- Al recuperar una tarea híbrida se reutiliza el plan guardado si coinciden contenido y orden del contexto. La prueba comparó ambos casos con un planificador simulado: el orden idéntico reutilizó el plan y el orden invertido activó la planificación. Los reintentos de edición de la misma ejecución siguen reutilizando su plan.
