@@ -7,8 +7,11 @@ _PRIVATE_KEY_HEADER = r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----"
 CREDENTIAL_MARKERS = re.compile(
     _PRIVATE_KEY_HEADER +
     r"|(?<![A-Za-z0-9_-])(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}"
-    r"|sk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{32,})(?![A-Za-z0-9_-])"
-    r"|(?i:\bauthorization[ \t]*:[ \t]*bearer[ \t]+)[A-Za-z0-9._~+/-]{24,}"
+    r"|sk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{32,}"
+    r"|(?:AKIA|ASIA)[A-Z0-9]{16}|AIza[A-Za-z0-9_-]{35}"
+    r"|xox[baprs]-[A-Za-z0-9-]{20,}"
+    r"|eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{16,})(?![A-Za-z0-9_-])"
+    r"|(?i:\bbearer[ \t]+)[A-Za-z0-9._~+/-]{24,}=*"
 )
 
 

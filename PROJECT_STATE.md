@@ -4,8 +4,8 @@ Fase actual: validación tecnológica e implementación por dependencias. La mis
 
 | ID | Capacidad | Estado y evidencia |
 |---|---|---|
-| AHDH-00 | Inventario y herramientas | Windows, GPU y modelos locales medidos. Aider y RepoMap están documentados y siguen pendientes de una comparación directa. |
-| AHDH-01 | Arquitectura | Existen la [arquitectura](docs/arquitectura.md), los [contratos y el modelo inicial de amenazas](docs/contratos.md) y el [registro de decisiones](docs/decisiones.md). Falta reconciliarlos con la implementación final y cerrar la revisión de seguridad. |
+| AHDH-00 | Inventario y herramientas | Windows, GPU y modelos locales medidos. Aider y RepoMap están documentados y siguen pendientes de una comparación directa. Graphify se ejecutó en un entorno temporal, sin modelos. Coincidió con AHDH en cinco imports conocidos del corpus independiente y se mantiene como comparador externo. |
+| AHDH-01 | Arquitectura | Existen la [arquitectura](docs/arquitectura.md), los [contratos y el modelo inicial de amenazas](docs/contratos.md) y el [registro de decisiones](docs/decisiones.md). El diagrama y las decisiones reflejan el flujo actual, incluida la revisión consultiva con Astra. El cierre definitivo depende de las capacidades pendientes y de la revisión de seguridad. |
 | AHDH-02 | Interfaces y ciclo de vida | CLI y ventana propia comparten cola, perfiles, historial y aprobación por huella y revisión. El paquete `4eba9dd876cc` pasó cancelación, recuperación tras interrupción y lectura del respaldo. El usuario eligió Codex como interfaz de uso. El flujo Codex hasta revisión se verificó con huella de vista previa y parche. |
 | AHDH-03 | Contexto | Python, símbolos, imports, fragmentos, deduplicación, caché incremental y recuperación con MiMo verificados. Django aporta evidencia en 159 040 líneas. JavaScript y TypeScript disponen de análisis opcional, con edición por símbolo y caché probadas. Embeddings comparados en seis consultas; queda ampliar la muestra y comparar RepoMap. |
 | AHDH-04 | Ejecución | Modos MiMo local, híbrido y Codex Plus verificados en CLI y GUI. El enrutamiento adaptativo con consentimiento se verificó con inferencia real. Falta validarlo con una muestra representativa de decisiones. |
@@ -13,11 +13,11 @@ Fase actual: validación tecnológica e implementación por dependencias. La mis
 | AHDH-06 | Benchmarks | Piloto pareado de frío y caliente con 32/32 parches. Batería independiente de ocho tareas, con 5/8 local, 7/8 híbrido y 8/8 cloud en una ejecución por modo. Falta comparar con el flujo convencional equivalente y evaluar la representatividad. |
 | AHDH-07 | Distribución y operación | Paquete Windows con SHA-256, [instalación y actualización](docs/instalacion.md) y [manual de uso](README.md). La prueba de respaldo conservó la cola y la huella del parche. Quedan la evidencia integral de la revisión final y el informe de entrega. |
 
-La Definición de Terminado sigue abierta. La suite actual pasó 71 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
+La Definición de Terminado sigue abierta. La suite actual pasó 74 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
 
 ## Siguiente unidad
 
-Continuar con la validación automatizada y cerrar la revisión de seguridad. La comparación con intervención humana queda aplazada por decisión del usuario. Aider sigue pendiente de evaluación directa. El primer ensayo real de embeddings está registrado; queda ampliar la muestra. La [matriz de cierre](docs/informe-validacion.md#criterios-de-terminado) vincula las evidencias disponibles con la misión.
+Continuar con la validación automatizada y cerrar la revisión de seguridad. El diagnóstico compartido por CLI y GUI ya oculta marcadores de credenciales reconocidos, con dos pruebas de regresión y una comprobación de salida JSON en Windows. El contexto excluye ubicaciones conocidas de claves SSH, PuTTY, Java KeyStore y .env, incluso cuando se solicitan de forma explícita. La comprobación previa a Codex cubre también formatos comunes de AWS, Google, Slack, JWT y Bearer. La comparación con intervención humana queda aplazada por decisión del usuario. Aider sigue pendiente de evaluación directa. El primer ensayo real de embeddings está registrado; queda ampliar la muestra. La [matriz de cierre](docs/informe-validacion.md#criterios-de-terminado) vincula las evidencias disponibles con la misión.
 
 ## Checkpoints
 

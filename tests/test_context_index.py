@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from ahdh.context import select_context
+from ahdh.context import repository_files, select_context
 from ahdh.repository import git
 
 
@@ -33,6 +33,21 @@ class ContextIndexTests(unittest.TestCase):
 
     def select(self, revision, symbol="shipping"):
         return select_context(self.repo, revision, (), (symbol,), "Change", self.db)
+
+    def test_committed_key_paths_are_excluded_from_context(self):
+        private_paths = (".env", "id_ed25519", "backup-id_ecdsa_sk.old", "deploy.ppk",
+                         "Signing.JKS", "archive.keystore/example.py")
+        for name in private_paths:
+            path = self.repo / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("synthetic", encoding="utf-8")
+        revision = self.commit()
+        self.assertIn("shop/shipping.py", repository_files(self.repo, revision))
+        for name in private_paths:
+            with self.subTest(name=name):
+                self.assertNotIn(name, repository_files(self.repo, revision))
+                with self.assertRaisesRegex(ValueError, "Archivo explícito no disponible"):
+                    select_context(self.repo, revision, (name,), (), "Change", self.db)
 
     def test_missing_web_symbol_explains_optional_analyzer_and_explicit_files(self):
         source = "rates.ts"

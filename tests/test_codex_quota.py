@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from ahdh.codex_planner import CloudPreflightBlocked, PlannerUnavailable, included_usage, plan, run_structured
 from ahdh.core import propose_with_codex
+from ahdh.credentials import redact_credentials
 
 
 class CodexQuotaTests(unittest.TestCase):
@@ -70,17 +71,28 @@ class CodexQuotaTests(unittest.TestCase):
         self.assertEqual(infer.call_args.kwargs["env"], allowed)
 
     def test_blocks_recognizable_credentials_before_any_codex_process(self):
-        for marker in ("-----BEGIN OPENSSH PRIVATE KEY-----", "ghp_" + "Z" * 36,
-                       "sk-proj-" + "Z" * 40, "Authorization: Bearer " + "Z" * 32):
-            with (self.subTest(kind=marker.split()[0][:5]),
+        markers = {
+            "ssh": "-----BEGIN OPENSSH PRIVATE KEY-----",
+            "github": "ghp_" + "Z" * 36,
+            "openai": "sk-proj-" + "Z" * 40,
+            "header": "Bearer " + "Z" * 32 + "==",
+            "aws": "AKIA" + "Z" * 16,
+            "google": "AIza" + "Z" * 35,
+            "slack": "xoxb-" + "1" * 20,
+            "jwt": f"eyJ{'A' * 12}.eyJ{'B' * 12}.{'C' * 24}",
+        }
+        for kind, marker in markers.items():
+            with (self.subTest(kind=kind),
                   patch("ahdh.codex_planner.executable") as find_binary):
+                source = f'headers = {{"Authorization": "{marker}"}}\n'
                 with self.assertRaises(CloudPreflightBlocked) as planning:
                     plan(f"Objective containing {marker}", {})
                 with self.assertRaises(CloudPreflightBlocked) as editing:
-                    propose_with_codex("Update price", {"price.py": f"# {marker}\n"}, ["price.py"], None)
+                    propose_with_codex("Update price", {"price.py": source}, ["price.py"], None)
                 find_binary.assert_not_called()
                 self.assertNotIn(marker, str(planning.exception))
                 self.assertNotIn(marker, str(editing.exception))
+                self.assertNotIn(marker, redact_credentials(source))
 
     def test_cloud_editor_does_not_send_raw_verification_output(self):
         files = {"price.py": "PRICE = 1\n"}

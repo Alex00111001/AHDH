@@ -1,12 +1,23 @@
 """Read immutable Git revisions and validate project paths."""
 
 import hashlib
-from pathlib import Path, PurePosixPath
+import ntpath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
 import subprocess
 
 FILE_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._ -]*")
-SECRET_NAME = re.compile(r"(^|[._-])(secret[s]?|credential[s]?|token[s]?|id_rsa)([._-]|$)", re.I)
+SECRET_NAME = re.compile(
+    r"(^|[._-])(secret[s]?|credential[s]?|token[s]?|id_(?:rsa|dsa|ecdsa|ed25519)(?:_sk)?)([._-]|$)",
+    re.I,
+)
+PRIVATE_KEY_SUFFIXES = {".pem", ".key", ".pfx", ".p12", ".ppk", ".jks", ".keystore"}
+
+
+def windows_reserved(name):
+    if hasattr(ntpath, "isreserved"):
+        return ntpath.isreserved(name)
+    return PureWindowsPath(name).is_reserved()
 
 
 def git_command(cwd, *args, preserve_eol=False):
@@ -32,9 +43,9 @@ def validate_path(name):
     path = PurePosixPath(name)
     if (path.as_posix() != name or not path.parts or
             any(not FILE_NAME.fullmatch(part) or part.endswith((".", " "))
-                or Path(part).is_reserved() or SECRET_NAME.search(part)
-                for part in path.parts) or
-            path.suffix.casefold() in {".pem", ".key", ".pfx", ".p12"}):
+                or windows_reserved(part) or SECRET_NAME.search(part)
+                or PurePosixPath(part).suffix.casefold() in PRIVATE_KEY_SUFFIXES
+                for part in path.parts)):
         raise ValueError(f"Ruta fuera del alcance permitido: {name}")
     return name
 
