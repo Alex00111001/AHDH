@@ -454,3 +454,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - Las nuevas vistas previas fijan también el orden del contexto estructural. La cola lo conserva al recuperar y el trabajador lo compara antes de inferencia. Una prueba invirtió el orden con las mismas huellas de archivo y confirmó el rechazo antes de editar. Los diarios anteriores siguen usando su comprobación de contenido.
 
 - Al recuperar una tarea híbrida se reutiliza el plan guardado si coinciden contenido y orden del contexto. La prueba comparó ambos casos con un planificador simulado: el orden idéntico reutilizó el plan y el orden invertido activó la planificación. Los reintentos de edición de la misma ejecución siguen reutilizando su plan.
+
+- Paquete Windows `3d368e18022f` reconstruido con el mismo SHA-256 y 68 pruebas aprobadas desde extracción limpia. El índice `indice-entrega-ahdh-3d368e1.json` registra tamaños y SHA-256 del paquete, corpus independiente y evidencias representativas. Los informes históricos conservan su revisión original.
