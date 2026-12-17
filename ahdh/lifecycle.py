@@ -58,17 +58,20 @@ def resolve_verification(task, journal, revision, context=None):
     }
     selected = {name: paths for name, paths in matches.items() if paths}
     covered = {path for paths in selected.values() for path in paths}
-    fallback = not selected or any(path not in covered for path in impacted)
+    fallback = bool(context.unindexed_editable) or not selected or any(path not in covered for path in impacted)
     commands = [task.verify, *task.verify_additional] if fallback else []
     commands.extend(tuple(command) for name in selected for command in policy["profiles"][name])
     commands = list(dict.fromkeys(commands))
     if len(commands) > 8:
         raise ValueError("Las reglas aplicables superan ocho comandos de verificación distintos.")
-    return replace(task, verify=commands[0], verify_additional=tuple(commands[1:]),
-                   verification_policy=None), {
+    selection = {
         "profiles": selected, "default_included": fallback, "editable": list(context.editable),
         "consumers": list(context.consumers),
     }
+    if context.unindexed_editable:
+        selection["unindexed_editable"] = list(context.unindexed_editable)
+    return replace(task, verify=commands[0], verify_additional=tuple(commands[1:]),
+                   verification_policy=None), selection
 
 
 def resolve_preview(task, journal, revision):

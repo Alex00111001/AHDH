@@ -166,6 +166,25 @@ class ProjectsTests(unittest.TestCase):
         self.assertTrue(event["verification"]["default_included"])
         self.assertEqual(event["task"]["verify_additional"], [command, integration])
 
+    def test_verification_policy_keeps_default_when_editable_web_source_is_unindexed(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from ahdh.lifecycle import preview_task
+
+        repo = self.root / "repo"
+        (repo / "rate.ts").write_text("export const rate = 5;\n", encoding="utf-8")
+        git(repo, "add", ".")
+        git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "TS source")
+        narrow = ["node.exe", "verify_rate.mjs"]
+        self.registry.save({**self.profile, "verification_profiles": {"rate": [narrow]},
+                            "verification_paths": {"rate": ["rate.ts"]}}, self.root)
+        journal = Journal(self.root / "state")
+        with patch("ahdh.web_index.os", SimpleNamespace(environ={})):
+            preview = preview_task(self.task(files=["rate.ts"]), journal)
+        self.assertEqual(preview["verification"]["unindexed_editable"], ["rate.ts"])
+        self.assertTrue(preview["verification"]["default_included"])
+        self.assertEqual(preview["verify"], [tuple(self.profile["verify"]), tuple(narrow)])
+
     def test_stale_preview_does_not_enqueue(self):
         from ahdh.lifecycle import prepare, revision_at
         from ahdh.scheduler import tasks

@@ -58,6 +58,7 @@ class Context:
 
     index_stats: dict[str, int]
     consumers: tuple[str, ...] = ()
+    unindexed_editable: tuple[str, ...] = ()
 
 
 
@@ -513,5 +514,7 @@ def select_context(repo, revision, explicit, symbols, objective, database=None, 
     index_stats["context_files_read"] = len(files)
 
     consumers = downstream_consumers(editable, modules, by_module) if include_consumers else ()
-    return Context(files, metadata, editable, omitted, index_stats, consumers)
+    unindexed = tuple(name for name in editable if name.endswith((".py", *WEB_EXTENSIONS))
+                      and name not in modules) if include_consumers else ()
+    return Context(files, metadata, editable, omitted, index_stats, consumers, unindexed)
 

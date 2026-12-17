@@ -13,7 +13,7 @@ Fase actual: validación tecnológica e implementación por dependencias. La mis
 | AHDH-06 | Benchmarks | Piloto pareado de frío y caliente con 32/32 parches. Batería independiente de ocho tareas, con 5/8 local, 7/8 híbrido y 8/8 cloud en una ejecución por modo. Falta comparar con el flujo convencional equivalente y evaluar la representatividad. |
 | AHDH-07 | Distribución y operación | Paquete Windows con SHA-256, [instalación y actualización](docs/instalacion.md) y [manual de uso](README.md). La prueba de respaldo conservó la cola y la huella del parche. Quedan la evidencia integral de la revisión final y el informe de entrega. |
 
-La Definición de Terminado sigue abierta. La suite actual pasó 64 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
+La Definición de Terminado sigue abierta. La suite actual pasó 65 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
 
 ## Siguiente unidad
 
@@ -438,3 +438,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - Paquete Windows `d277feee04b3` reconstruido con SHA-256 idéntico. En extracción limpia pasaron 64 pruebas y tres recorridos Tk: rechazo de vista previa obsoleta y posterior parche MiMo, rechazo de intentos por encima del perfil y consulta Plus sin inferencia. Evidencias: informes `validacion-paquete-d277fee-*.json`.
 
 - Verificación incremental TypeScript real sobre `2640a76`: el símbolo `resolveRate` seleccionó `quote.ts` y la importación estática detectó `verify_quote.ts` como consumidor. La vista previa fijó dos perfiles por ruta. La base pasó tipos y falló la prueba funcional; el parche MiMo pasó ambos controles al primer intento y conservó Git limpio. Evidencia: `validacion-typescript-verificacion-impacto.json`.
+
+- Si un archivo editable Python o web no está indexado, la selección automática conserva los controles predeterminados y lista ese archivo en la vista previa. Se verificó en el corpus TypeScript sin analizador opcional, con selección por ruta y comprobación de tipos como respaldo. El parche pasó ambos controles tras un reintento y Git quedó limpio. Evidencia: `validacion-typescript-verificacion-respaldo.json`.
