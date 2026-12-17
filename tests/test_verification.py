@@ -13,7 +13,7 @@ from unittest.mock import patch
 from uuid import uuid4
 from zipfile import ZipFile
 
-from ahdh.core import Journal, apply_proposal, verify, verify_task
+from ahdh.core import Journal, Task, apply_proposal, execute, verify, verify_task
 from ahdh.credentials import sanitized_output_tail
 from ahdh.metrics import read_metrics
 from ahdh.repository import git
@@ -80,6 +80,27 @@ class VerificationTests(unittest.TestCase):
 
             for path, content in original.items():
                 self.assertEqual((checkout / path).read_bytes(), content.encode("utf-8"))
+
+    def test_unavailable_local_model_stops_before_verifier_or_planner(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            repo = root / "repo"
+            repo.mkdir()
+            git(repo, "init", "-q", "--template=")
+            (repo / "rate.py").write_text("RATE = 5\n", encoding="utf-8")
+            git(repo, "add", ".")
+            git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "Base")
+            task = Task.from_data({
+                "version": 1, "repo": "repo", "objective": "Update rate", "files": ["rate.py"],
+                "verify": ["verify.exe"], "planner": "codex-plus", "endpoint": "http://127.0.0.1:1",
+            }, root)
+            journal = Journal(root / "state")
+            with (patch("ahdh.core.verify_task") as verifier, patch("ahdh.core.plan") as planner):
+                run, status = execute(task, journal)
+            self.assertEqual(status, "failed")
+            self.assertIn("No se pudo consultar Ollama", journal.events(run)[-1]["error"])
+            verifier.assert_not_called()
+            planner.assert_not_called()
 
     def test_verifier_process_does_not_inherit_model_credentials(self):
         variables = {

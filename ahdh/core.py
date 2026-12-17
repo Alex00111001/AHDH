@@ -11,6 +11,7 @@ import sqlite3
 import subprocess
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
@@ -179,7 +180,10 @@ class Ollama:
         return json.loads(payload)
 
     def local_model(self, *, timeout=180):
-        tags = self.request("/api/tags", timeout=timeout).get("models", [])
+        try:
+            tags = self.request("/api/tags", timeout=timeout).get("models", [])
+        except urllib.error.URLError as error:
+            raise OSError(f"No se pudo consultar Ollama en {self.endpoint} para el modelo {self.model}.") from error
         model = next((entry for entry in tags if entry.get("name") == self.model), None)
         if not model or model.get("remote_model") or model.get("remote_host") or not model.get("size"):
             raise ValueError(f"Ollama no tiene disponible el modelo local {self.model}.")
@@ -387,6 +391,8 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
             raise ValueError("El contexto estructural cambió desde la vista previa. Genera una nueva tarea.")
         if expected_order is not None and list(context.files) != expected_order:
             raise ValueError("El orden del contexto cambió desde la vista previa. Genera una nueva tarea.")
+        editor = Ollama(task.endpoint, task.model) if task.editor == "ollama" and not task.verification_only else None
+        model = editor.local_model(timeout=5) if editor else None
         if task.semantic_scope:
             from .semantic import augment_context, semantic_search
 
@@ -413,8 +419,6 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
             event("baseline", exit_code=before, output=baseline_log, elapsed_ns=time.perf_counter_ns() - clock)
             if task.verification_only:
                 return finish("checked" if before == 0 else "verification_failed", exit_code=before)
-            editor = Ollama(task.endpoint, task.model) if task.editor == "ollama" else None
-            model = editor.local_model() if editor else None
             objective = task.objective
             planner_instruction = None
             if task.planner == "codex-plus":

@@ -13,7 +13,7 @@ Fase actual: validación tecnológica e implementación por dependencias. La mis
 | AHDH-06 | Benchmarks | Piloto pareado de frío y caliente con 32/32 parches. Batería independiente de ocho tareas, con 5/8 local, 7/8 híbrido y 8/8 cloud en una ejecución por modo. Falta comparar con el flujo convencional equivalente y evaluar la representatividad. |
 | AHDH-07 | Distribución y operación | Paquete Windows con SHA-256, [instalación y actualización](docs/instalacion.md) y [manual de uso](README.md). La prueba de respaldo conservó la cola y la huella del parche. Quedan la evidencia integral de la revisión final y el informe de entrega. |
 
-La Definición de Terminado sigue abierta. La suite actual pasó 69 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
+La Definición de Terminado sigue abierta. La suite actual pasó 70 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
 
 ## Siguiente unidad
 
@@ -464,3 +464,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - Una prueba CLI real canceló un `check` con dos procesos activos, verificó su cierre y la limpieza de temporales, y obtuvo `checked` al recuperar la misma revisión. La edición previa quedó en cola y ambos recorridos registraron cero llamadas a modelos. Evidencia: `validacion-check-cancelacion-recuperacion.json` y su script.
 
 - La prueba de alcance entrega una propuesta simulada que mezcla una edición autorizada con otra a una referencia de solo lectura y comprueba que se rechaza antes de escribir ningún archivo. La prueba con MiMo quedó pendiente: Ollama rechazó conexiones en 11434 y la herramienta rechazó iniciar un servidor temporal. Evidencia del bloqueo y script: `validacion-instrucciones-externas-mimo-detalle.json` y `validacion-instrucciones-externas-mimo.py`.
+
+- AHDH comprueba la disponibilidad del modelo local antes de ejecutar el verificador o consultar a Codex en tareas híbridas. La prueba de desconexión confirmó que ambos se omiten cuando Ollama no responde. Tras el arranque de Ollama por el usuario, MiMo produjo parches dentro del alcance con una instrucción contradictoria en una referencia de solo lectura y en el diagnóstico de un reintento. Los dos quedaron en revisión y Git limpio. Evidencia: `validacion-instrucciones-externas-mimo-ollama.json`. Pasaron 70 pruebas.
