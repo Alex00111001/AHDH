@@ -7,7 +7,7 @@ Fase actual: validación tecnológica e implementación por dependencias. La mis
 | AHDH-00 | Inventario y herramientas | Windows, GPU y modelos locales medidos. Aider y RepoMap están documentados y siguen pendientes de una comparación directa. |
 | AHDH-01 | Arquitectura | Existen la [arquitectura](docs/arquitectura.md), los [contratos y el modelo inicial de amenazas](docs/contratos.md) y el [registro de decisiones](docs/decisiones.md). Falta reconciliarlos con la implementación final y cerrar la revisión de seguridad. |
 | AHDH-02 | Interfaces y ciclo de vida | CLI y ventana propia comparten cola, perfiles, historial y aprobación por huella y revisión. El paquete `4eba9dd876cc` pasó cancelación, recuperación tras interrupción y lectura del respaldo. El usuario eligió Codex como interfaz de uso. El flujo Codex hasta revisión se verificó con huella de vista previa y parche. |
-| AHDH-03 | Contexto | Python, símbolos, imports, fragmentos, deduplicación, caché incremental y recuperación con MiMo verificados. Django aporta evidencia en 159 040 líneas. JavaScript y TypeScript disponen de análisis opcional, con edición por símbolo y caché probadas. Queda comparar embeddings y RepoMap. |
+| AHDH-03 | Contexto | Python, símbolos, imports, fragmentos, deduplicación, caché incremental y recuperación con MiMo verificados. Django aporta evidencia en 159 040 líneas. JavaScript y TypeScript disponen de análisis opcional, con edición por símbolo y caché probadas. Embeddings comparados en seis consultas; queda ampliar la muestra y comparar RepoMap. |
 | AHDH-04 | Ejecución | Modos MiMo local, híbrido y Codex Plus verificados en CLI y GUI. El enrutamiento adaptativo con consentimiento se verificó con inferencia real. Falta validarlo con una muestra representativa de decisiones. |
 | AHDH-05 | Verificación y observabilidad | Perfiles, selección por rutas y consumidores Python, reintentos y métricas de tiempo, tokens y memoria están operativos. Falta ampliar los escenarios de riesgo y medir calidad y regresiones sistemáticamente. |
 | AHDH-06 | Benchmarks | Piloto pareado de frío y caliente con 32/32 parches. Batería independiente de ocho tareas, con 5/8 local, 7/8 híbrido y 8/8 cloud en una ejecución por modo. Falta comparar con el flujo convencional equivalente y evaluar la representatividad. |
@@ -17,7 +17,7 @@ La Definición de Terminado sigue abierta. La suite actual pasó 57 pruebas en W
 
 ## Siguiente unidad
 
-Continuar con la validación automatizada y cerrar la revisión de seguridad. La comparación con intervención humana queda aplazada por decisión del usuario. Aider y embeddings siguen pendientes de evaluación directa. La [matriz de cierre](docs/informe-validacion.md#criterios-de-terminado) vincula las evidencias disponibles con la misión.
+Continuar con la validación automatizada y cerrar la revisión de seguridad. La comparación con intervención humana queda aplazada por decisión del usuario. Aider sigue pendiente de evaluación directa. El primer ensayo real de embeddings está registrado; queda ampliar la muestra. La [matriz de cierre](docs/informe-validacion.md#criterios-de-terminado) vincula las evidencias disponibles con la misión.
 
 ## Checkpoints
 
@@ -396,3 +396,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - Ensayo de diagnóstico base en la primera propuesta de MiMo con PricingCase, CheckoutCase y JavaScriptPricingCase. Dos parejas por caso con orden invertido. Cada variante aprobó 2/6, ambas en Checkout. Los tokens de entrada fueron 1908 sin diagnóstico y 3620 con diagnóstico. Se conserva el envío del diagnóstico al reintentar. Evidencia: `benchmark-diagnostico-base-mimo.json` y su script de reproducción.
 
 - Paquete Windows `f73643410353` construido y reconstruido con SHA-256 idéntico. Arrancó desde una extracción limpia y pasaron 57 pruebas. El bundle independiente `ahdh-evaluation-2640a76.bundle` se verificó y restauró en un clon. Desde el paquete y sobre el clon restaurado, MiMo resolvió TypeScriptRateCase en una llamada con la vista previa fijada, verificación satisfactoria y Git limpio. Evidencia: `validacion-paquete-bundle-f736434.json`.
+
+- Con la autorización de añadir otro modelo local, se descargó `qwen3-embedding:0.6b` (639 MB) de Ollama. El ensayo local indexó 737 archivos Django `f38c858` en 45,53 s. Las seis consultas con índice en memoria tardaron 0,369 s en total y acertaron 4/6 entre los tres primeros. Las referencias previas sobre las mismas consultas fueron MiMo 5/6 en 20,02 s y Qwen 3.5 4B 3/6 en 14,06 s. No se modificó el buscador predeterminado. Evidencia: `benchmark-django-embeddings-qwen3-06b.json`.

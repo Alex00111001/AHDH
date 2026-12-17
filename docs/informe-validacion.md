@@ -105,7 +105,7 @@ Para el parche directo, comprobar que el clon está limpio, que su HEAD coincide
 | Informe final | Este informe conserva evidencias, resultados y límites. | Parcial. El informe de cierre depende de los criterios abiertos. |
 ## Criterios pendientes
 
-Quedan la comparación con un flujo convencional completo, la evaluación de Aider y de embeddings con un modelo real, la validación estructural en más repositorios y lenguajes y la revisión integral de seguridad. Las pruebas publicadas miden escenarios concretos y las conclusiones de rendimiento se limitan a esas muestras.
+Quedan la comparación con un flujo convencional completo, la evaluación de Aider y la ampliación de la muestra de embeddings, la validación estructural en más repositorios y lenguajes y la revisión integral de seguridad. Las pruebas publicadas miden escenarios concretos y las conclusiones de rendimiento se limitan a esas muestras.
 
 ## Evidencia de seguridad y aislamiento
 
@@ -140,3 +140,7 @@ La comparación entre `35cf1dc` y `0f56a84` usó la revisión de evaluación `26
 ### Repetición JavaScript y TypeScript
 
 Al configurar un compilador TypeScript 6.0.3 ya disponible, TypeScriptRateCase aprobó en el primer intento, con 229 tokens de entrada. JavaScriptPricingCase falló en dos repeticiones del objetivo original y dos con el verificador como referencia de solo lectura. Añadir los cuatro valores esperados del verificador al objetivo permitió aprobar las dos repeticiones tras un reintento, usando los mismos archivos editables y el mismo verificador. Los resultados se limitan a esos casos y al modelo MiMo instalado.
+
+### Embeddings locales en Django
+
+`qwen3-embedding:0.6b` recuperó la referencia entre los tres primeros resultados en 4 de 6 consultas, con 737 archivos. El índice en memoria tardó 45,53 s en construirse y las seis consultas posteriores sumaron 0,369 s. Las referencias previas de MiMo y Qwen 3.5 4B, sobre la misma revisión y consultas, acertaron 5/6 y 3/6, en 20,02 s y 14,06 s respectivamente. Los tiempos previos miden el recorrido conceptual que incluye expansión y clasificación. El índice del ensayo de embeddings se crea en cada ejecución del comparador. Evidencia: `benchmark-django-embeddings-qwen3-06b.json`.
