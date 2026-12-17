@@ -17,6 +17,7 @@ from ahdh.core import Journal, verify, verify_task
 from ahdh.credentials import sanitized_output_tail
 from ahdh.metrics import read_metrics
 from ahdh.repository import git
+from ahdh.scheduler import tasks
 
 
 class VerificationTests(unittest.TestCase):
@@ -33,8 +34,14 @@ class VerificationTests(unittest.TestCase):
             revision = git(repo, "rev-parse", "HEAD").stdout.decode().strip()
             journal = Journal(root / "state")
             manifest = root / "task.json"
-            command = [sys.executable, "-X", "utf8", "-m", "ahdh", "--state-dir", str(journal.root),
-                       "check", str(manifest), "--expect-revision", revision]
+            command = [sys.executable, "-X", "utf8", "-m", "ahdh", "--state-dir", str(journal.root)]
+            manifest.write_text(json.dumps({
+                "version": 1, "repo": "repo", "objective": "Edit rate", "files": ["rate.py"],
+                "verify": [sys.executable, "-c", "raise SystemExit(0)"],
+            }), encoding="utf-8")
+            queued = subprocess.run([*command, "enqueue", str(manifest)], capture_output=True,
+                                    encoding="utf-8", timeout=15, check=True)
+            edit_id = json.loads(queued.stdout)["id"]
 
             for code, status in ((0, "checked"), (1, "verification_failed")):
                 manifest.write_text(json.dumps({
@@ -42,7 +49,8 @@ class VerificationTests(unittest.TestCase):
                     "files": ["rate.py"], "planner": "codex-plus", "endpoint": "http://127.0.0.1:1",
                     "verify": [sys.executable, "-c", f"raise SystemExit({code})"],
                 }), encoding="utf-8")
-                result = subprocess.run(command, capture_output=True, encoding="utf-8", timeout=30)
+                result = subprocess.run([*command, "check", str(manifest), "--expect-revision", revision],
+                                        capture_output=True, encoding="utf-8", timeout=30)
                 self.assertEqual(result.returncode, code, result.stderr)
                 run = json.loads(result.stdout)
                 self.assertEqual(run["status"], status)
@@ -53,6 +61,8 @@ class VerificationTests(unittest.TestCase):
                 self.assertEqual(metrics["mimo"]["calls"], 0)
                 self.assertEqual(metrics["codex"]["calls"], 0)
 
+            self.assertEqual(tasks(journal)[0]["status"], "queued")
+            self.assertEqual([event["event"] for event in journal.events(edit_id)], ["queued"])
             self.assertEqual(git(repo, "status", "--porcelain").stdout, b"")
 
     def test_verifier_process_does_not_inherit_model_credentials(self):

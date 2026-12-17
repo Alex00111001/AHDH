@@ -11,7 +11,7 @@ from .core import Journal, MODEL
 from .semantic import semantic_search
 from .projects import Projects
 from .metrics import format_metrics, read_metrics
-from .lifecycle import last_status, prepare, preview_task, recover, request_cancel, wait_cancel
+from .lifecycle import last_status, prepare, preview_task, queued_event, recover, request_cancel, wait_cancel
 from .scheduler import process_queue, tasks
 from .review import ReviewError, apply_review, load_review
 
@@ -149,7 +149,11 @@ def main():
         if args.command == "enqueue":
             print(json.dumps({"id": run_id, "status": "queued"}))
             return 0
-        process_queue(journal, until=run_id)
+        verification_only = queued_event(journal.events(run_id))["task"].get("verification_only", False)
+        if verification_only:
+            process_queue(journal, only=run_id)
+        else:
+            process_queue(journal, until=run_id)
         status = last_status(journal.events(run_id)) or wait_cancel(journal, run_id)
     except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
         print(error, file=sys.stderr)

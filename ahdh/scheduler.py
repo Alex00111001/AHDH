@@ -61,7 +61,9 @@ def execution_slot():
         close(handle)
 
 
-def process_queue(journal, until=None, notify=lambda run, event: None, stop=lambda: False):
+def process_queue(journal, until=None, notify=lambda run, event: None, stop=lambda: False, *, only=None):
+    if only is not None:
+        until = only
     finished = []
     interrupted = False
 
@@ -88,6 +90,8 @@ def process_queue(journal, until=None, notify=lambda run, event: None, stop=lamb
                     return finished
                 for job in jobs:
                     state, run = job["status"], job["id"]
+                    if only is not None and run != only:
+                        continue
                     if state in ("running", "cancel_requested"):
                         # The global slot guarantees no managed worker is currently using this journal.
                         # Retain the per-run ownership check for an older or independently started worker.

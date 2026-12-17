@@ -42,7 +42,7 @@ $revision = git rev-parse HEAD
 py -3.12 -m ahdh --state-dir 'C:\Datos\AHDH-ci' check tarea.json --expect-revision $revision
 ```
 
-`check` selecciona los controles por los mismos perfiles y reglas que el flujo de edición. Ejecuta las pruebas en una copia del commit con el aislamiento configurado. Registra el resultado en el diario y devuelve 0 si los controles pasan, 1 si fallan y 2 ante un error de entrada como una revisión distinta. El comando usa cero llamadas a MiMo o Codex y no genera parches. La plataforma de CI debe preparar el manifiesto con sus rutas afectadas.
+`check` selecciona los controles por los mismos perfiles y reglas que el flujo de edición. Ejecuta las pruebas en una copia del commit con el aislamiento configurado. Registra el resultado en el diario y devuelve 0 si los controles pasan, 1 si fallan y 2 ante un error de entrada como una revisión distinta. El comando ejecuta únicamente su comprobación, usa cero llamadas a MiMo o Codex y no genera parches. Las ediciones pendientes siguen en cola. La plataforma de CI debe preparar el manifiesto con sus rutas afectadas.
 
 ## Comprobar un respaldo
 
