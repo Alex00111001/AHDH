@@ -362,3 +362,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 
 - En Windows se terminó el supervisor con el verificador Python aislado y su hijo activos. Ambos procesos finalizaron. La recuperación limpió el perfil de AppContainer y los archivos temporales, y llevó el parche de MiMo a revisión. Git conservó la revisión y el árbol limpio. Evidencia y reproducción: `validacion-appcontainer-caida-supervisor.json` y `validacion-appcontainer-caida-supervisor.py`.
 - Se incorporó el ensayo reproducible de caída con AppContainer en `benchmarks.validate_windows_isolated_recovery`. La repetición con MiMo pasó y produjo `validacion-appcontainer-caida-repeticion.json`. La suite completa volvió a pasar 49 pruebas.
+
+- El ZIP Windows `068e565c3185` se verificó por SHA-256 y desde una extracción limpia pasó la suite de 49 pruebas y la recuperación real con MiMo en AppContainer. Se cerraron dos procesos, se retiró el perfil y se recuperó hasta revisión con Git intacto. Evidencia: `validacion-appcontainer-caida-paquete-068e565.json`.
