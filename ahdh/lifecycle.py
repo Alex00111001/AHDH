@@ -18,6 +18,7 @@ from .appcontainer import remove_profile, verifier_profile_name
 from .codex_planner import PlannerUnavailable
 from .context import select_context
 from .core import Task, execute, structural_context_digest
+from .credentials import redact_credentials, sanitized_output_tail
 from .process_tree import ProcessTree
 from .projects import Projects
 from .repository import digest, git
@@ -294,7 +295,7 @@ def run_job(journal, run, notify=lambda event: None, interrupt=None):
         try:
             current_revision = revision_at(Path(queued["task"]["repo"]))
         except (OSError, subprocess.SubprocessError) as error:
-            return finish_run(journal, run, "failed", {"error": str(error)})
+            return finish_run(journal, run, "failed", {"error": redact_credentials(str(error))})
         if current_revision != queued["revision"]:
             return finish_run(journal, run, "stale", {
                 "error": "La revisión Git cambió mientras la tarea esperaba.",
@@ -340,14 +341,19 @@ def run_job(journal, run, notify=lambda event: None, interrupt=None):
                         if peak is not None:
                             journal.record(run, "process_resources", peak_commit_bytes=peak)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
-            failure = {"error": str(error)}
+            failure = {"error": redact_credentials(str(error))}
         result = next((e for e in reversed(journal.events(run)) if e["event"] == "worker_result"), None)
         if result is not None and not failure:
             details = {key: value for key, value in result.items() if key not in ("event", "status")}
             return finish_run(journal, run, result["status"], details)
         if not failure:
             log_path = scratch / "worker.log"
-            log_tail = log_path.read_bytes()[-2000:].decode("utf-8", "replace") if log_path.is_file() else ""
+            log_tail = ""
+            try:
+                with log_path.open("rb") as log:
+                    log_tail = sanitized_output_tail(log, 2000)
+            except OSError:
+                pass
             failure = {"error": log_tail or "El proceso terminó antes de publicar un resultado."}
         return finish_run(journal, run, "interrupted", failure)
 

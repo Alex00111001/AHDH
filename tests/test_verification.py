@@ -1,4 +1,5 @@
 import hashlib
+import io
 import os
 import sys
 import tempfile
@@ -11,6 +12,7 @@ from uuid import uuid4
 from zipfile import ZipFile
 
 from ahdh.core import verify, verify_task
+from ahdh.credentials import sanitized_output_tail
 from ahdh.repository import git
 
 
@@ -50,6 +52,11 @@ class VerificationTests(unittest.TestCase):
         self.assertNotIn(private_body, output)
         self.assertIn("Expected 7, got 6", output)
         self.assertEqual(output.count("[credencial omitida]"), 2)
+
+    def test_diagnostic_over_scan_limit_omits_entire_output(self):
+        output = io.BytesIO(b"A" * (1024 * 1024) + b"synthetic secret")
+        self.assertIn("Salida omitida", sanitized_output_tail(output, 2000))
+        self.assertNotIn("synthetic secret", sanitized_output_tail(output, 2000))
 
     @unittest.skipUnless(os.name == "nt", "AppContainer requires Windows")
     def test_virtualenv_is_supported_in_trusted_mode_and_rejected_in_appcontainer(self):

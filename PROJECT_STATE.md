@@ -13,7 +13,7 @@ Fase actual: validación tecnológica e implementación por dependencias. La mis
 | AHDH-06 | Benchmarks | Piloto pareado de frío y caliente con 32/32 parches. Batería independiente de ocho tareas, con 5/8 local, 7/8 híbrido y 8/8 cloud en una ejecución por modo. Falta comparar con el flujo convencional equivalente y evaluar la representatividad. |
 | AHDH-07 | Distribución y operación | Paquete Windows con SHA-256, [instalación y actualización](docs/instalacion.md) y [manual de uso](README.md). La prueba de respaldo conservó la cola y la huella del parche. Quedan la evidencia integral de la revisión final y el informe de entrega. |
 
-La Definición de Terminado sigue abierta. La suite actual pasó 54 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
+La Definición de Terminado sigue abierta. La suite actual pasó 55 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
 
 ## Siguiente unidad
 
@@ -382,3 +382,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - Antes de iniciar cualquier proceso de Codex, AHDH bloquea solicitudes con marcadores de claves privadas, tokens reconocibles o cabeceras Bearer. La unidad cubre planificación y edición. Una ejecución CLI real con un token sintético en un archivo ordinario terminó en `planner_blocked`, registró el bloqueo en edición sin el token y dejó Git limpio. Pasaron 53 pruebas. Queda auditar otros formatos y los secretos que puedan llegar al historial local por el objetivo o los verificadores.
 
 - Las salidas de verificación eliminan credenciales reconocibles antes de recortar el diagnóstico, guardarlo o reenviarlo a MiMo. Una tarea real conservó el error funcional, omitió el token sintético en las tres salidas del diario y llegó a revisión con Git limpio. Evidencia: `validacion-credenciales-verificador.json`. Pasaron 54 pruebas, incluida una clave de prueba que cruzaba el límite del diagnóstico.
+
+- El supervisor filtra el registro del proceso de trabajo antes de guardar el diagnóstico de una interrupción. Un proceso de prueba emitió una clave y un token sintéticos y terminó sin publicar resultado. AHDH conservó el mensaje de error, ocultó ambos valores, eliminó los temporales y conservó el repositorio limpio. Evidencia: `validacion-credenciales-caida-worker.json`. Pasaron 55 pruebas.
