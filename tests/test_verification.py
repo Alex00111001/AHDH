@@ -34,6 +34,23 @@ class VerificationTests(unittest.TestCase):
             status, output = verify(Path(directory), [sys.executable, "-c", code])
         self.assertEqual(status, 0, output)
 
+    def test_verifier_redacts_credentials_before_shortening_output(self):
+        token = "ghp_" + "Z" * 36
+        private_body = "synthetic-body-that-must-not-leak"
+        key_header = "-----BEGIN PRIVATE KEY-----"
+        key_footer = "-----END PRIVATE KEY-----"
+        code = (
+            f"print({key_header!r}); print('A' * 17000); print({private_body!r}); "
+            f"print({key_footer!r}); print({token!r}); print('Expected 7, got 6')"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            status, output = verify(Path(directory), [sys.executable, "-c", code])
+        self.assertEqual(status, 0)
+        self.assertNotIn(token, output)
+        self.assertNotIn(private_body, output)
+        self.assertIn("Expected 7, got 6", output)
+        self.assertEqual(output.count("[credencial omitida]"), 2)
+
     @unittest.skipUnless(os.name == "nt", "AppContainer requires Windows")
     def test_virtualenv_is_supported_in_trusted_mode_and_rejected_in_appcontainer(self):
         with tempfile.TemporaryDirectory() as directory:

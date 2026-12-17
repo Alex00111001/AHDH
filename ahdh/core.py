@@ -18,11 +18,13 @@ import winreg
 
 from .codex_planner import CloudPreflightBlocked, PlannerUnavailable, plan, run_structured
 from .context import CONTEXT_BYTES, MAX_FILE_BYTES, select_context
+from .credentials import redact_credentials
 from .isolated_verifier import run_verifier
 from .repository import digest, git, validate_path
 
 MAX_RESPONSE_BYTES = 256000
 MAX_VERIFICATION_BYTES = 16000
+MAX_VERIFICATION_SCAN_BYTES = 1024 * 1024
 MAX_DIAGNOSTIC_BYTES = 3000
 DEFAULT_ATTEMPTS = 2
 MAX_ATTEMPTS = 4
@@ -320,8 +322,12 @@ def verify(checkout, args, *, isolated_revision=None, verification_run=None, pyt
         else:
             status = run_verifier(checkout, isolated_revision, verification_run, command, output, python_zip=python_zip)
         size = output.seek(0, 2)
-        output.seek(max(0, size - MAX_VERIFICATION_BYTES))
-        return status, output.read(MAX_VERIFICATION_BYTES).decode("utf-8", errors="replace")
+        if size > MAX_VERIFICATION_SCAN_BYTES:
+            return status, "Salida omitida: el verificador generó más de 1 MiB."
+        output.seek(0)
+        text = redact_credentials(output.read(MAX_VERIFICATION_SCAN_BYTES).decode("utf-8", errors="replace"))
+        tail = text.encode("utf-8")[-MAX_VERIFICATION_BYTES:]
+        return status, tail.decode("utf-8", errors="ignore")
 
 
 def verify_task(checkout, task, record, attempt, revision, expected_patch=b"", verification_run=None):
@@ -535,5 +541,5 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
         # Keep child stderr out of the model context. It remains available for local diagnostics.
         message = str(error)
         if isinstance(error, subprocess.CalledProcessError) and error.stderr:
-            message = error.stderr[:4000].decode("utf-8", errors="replace").strip()
-        return finish("failed", error=message)
+            message = error.stderr.decode("utf-8", errors="replace").strip()
+        return finish("failed", error=redact_credentials(message)[:4000])

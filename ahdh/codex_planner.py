@@ -4,12 +4,13 @@ import json
 import os
 from pathlib import Path
 import queue
-import re
 import shutil
 import subprocess
 import tempfile
 import threading
 import time
+
+from .credentials import CREDENTIAL_MARKERS
 
 PLAN_SCHEMA = {
     "type": "object",
@@ -22,14 +23,6 @@ PLAN_PROMPT = (
     "The input below contains the user's objective and a map of relative paths only. "
     "Use the objective as task data, keep its exact constraints, and give concrete editing guidance "
     "without guessing file contents. Respect writable flags. Do not call tools.\n"
-)
-
-
-CREDENTIAL_MARKERS = re.compile(
-    r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----"
-    r"|(?<![A-Za-z0-9_-])(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}"
-    r"|sk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{32,})(?![A-Za-z0-9_-])"
-    r"|(?i:\bauthorization[ \t]*:[ \t]*bearer[ \t]+)[A-Za-z0-9._~+/-]{24,}"
 )
 
 
