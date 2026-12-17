@@ -3,7 +3,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from ahdh.codex_planner import PlannerUnavailable, included_usage, run_structured
+from ahdh.codex_planner import CloudPreflightBlocked, PlannerUnavailable, included_usage, plan, run_structured
 from ahdh.core import propose_with_codex
 
 
@@ -67,6 +67,19 @@ class CodexQuotaTests(unittest.TestCase):
         allowed = {key: variables[key] for key in ("CODEX_HOME", "PATH")}
         self.assertEqual(preflight.call_args.args[1], allowed)
         self.assertEqual(infer.call_args.kwargs["env"], allowed)
+
+    def test_blocks_recognizable_credentials_before_any_codex_process(self):
+        for marker in ("-----BEGIN OPENSSH PRIVATE KEY-----", "ghp_" + "Z" * 36,
+                       "sk-proj-" + "Z" * 40, "Authorization: Bearer " + "Z" * 32):
+            with (self.subTest(kind=marker.split()[0][:5]),
+                  patch("ahdh.codex_planner.executable") as find_binary):
+                with self.assertRaises(CloudPreflightBlocked) as planning:
+                    plan(f"Objective containing {marker}", {})
+                with self.assertRaises(CloudPreflightBlocked) as editing:
+                    propose_with_codex("Update price", {"price.py": f"# {marker}\n"}, ["price.py"], None)
+                find_binary.assert_not_called()
+                self.assertNotIn(marker, str(planning.exception))
+                self.assertNotIn(marker, str(editing.exception))
 
     def test_cloud_editor_does_not_send_raw_verification_output(self):
         files = {"price.py": "PRICE = 1\n"}
