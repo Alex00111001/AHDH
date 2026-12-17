@@ -12,7 +12,7 @@ from .repository import git, validate_path
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,47}")
 PROFILE_FIELDS = {"name", "repo", "verify", "model", "endpoint", "planner", "max_attempts", "allow_cloud", "verification_profiles", "verification_paths", "editor", "allow_cloud_source", "verification_isolation", "verification_python_zip", "read_only"}
-TASK_FIELDS = {"version", "project", "objective", "files", "symbols", "semantic_scope", "verification_profile", "read_only"}
+TASK_FIELDS = {"version", "project", "objective", "files", "symbols", "semantic_scope", "verification_profile", "read_only", "max_attempts"}
 
 
 class Projects:
@@ -104,6 +104,10 @@ class Projects:
             if task.keys() - TASK_FIELDS:
                 raise ValueError("Una tarea con perfil solo puede declarar campos de tarea y elegir un perfil de verificación.")
             profile = self.get(task["project"])
+            if "max_attempts" in task:
+                limit = task["max_attempts"]
+                if type(limit) is not int or not 1 <= limit <= profile["max_attempts"]:
+                    raise ValueError(f"Indica entre 1 y {profile['max_attempts']} intentos para esta tarea.")
             task = {**profile, **task}
             selected = task.get("verification_profile")
             if selected is not None:

@@ -9,7 +9,7 @@ import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-from .core import MODEL
+from .core import MAX_ATTEMPTS, MODEL
 from .diagnostics import check_environment
 from .projects import Projects
 from .semantic import semantic_search
@@ -463,6 +463,7 @@ def new_task_tab(tabs, projects, show_preview, enqueue, show_status):
     tabs.add(frame, text="Nueva tarea")
     project = tk.StringVar()
     symbols = tk.StringVar()
+    attempts = tk.StringVar()
     ttk.Label(frame, text="Proyecto").pack(anchor="w")
     selector = ttk.Combobox(frame, textvariable=project, state="readonly",
                             postcommand=lambda: selector.configure(values=[p["name"] for p in projects.list()]))
@@ -475,26 +476,41 @@ def new_task_tab(tabs, projects, show_preview, enqueue, show_status):
     files.pack(fill="x")
     ttk.Label(frame, text="Símbolos (separados por espacios)").pack(anchor="w", pady=(8, 0))
     ttk.Entry(frame, textvariable=symbols).pack(fill="x")
+    budget = ttk.Frame(frame)
+    budget.pack(fill="x", pady=(8, 0))
+    ttk.Label(budget, text="Intentos máximos (opcional)").pack(side="left")
+    ttk.Spinbox(budget, from_=1, to=MAX_ATTEMPTS, width=5, textvariable=attempts).pack(side="left", padx=8)
 
     pinned_fields = pinned_preview = None
 
     def fields():
-        return {
+        data = {
             "version": 1, "project": project.get(),
             "objective": objective.get("1.0", "end-1c").strip(),
             "files": [line.strip() for line in files.get("1.0", "end-1c").splitlines() if line.strip()],
             "symbols": symbols.get().split(),
         }
+        if value := attempts.get().strip():
+            try:
+                data["max_attempts"] = int(value)
+            except ValueError:
+                show_status("Indica un número entero de intentos.")
+                return None
+        return data
 
     def preview():
         nonlocal pinned_fields, pinned_preview
         data = fields()
+        if data is None:
+            return
         result = show_preview(lambda: projects.resolve_task(data, Path.cwd()))
         if result is not None:
             pinned_fields, pinned_preview = data, result
 
     def add():
         data = fields()
+        if data is None:
+            return
         if pinned_preview is not None and pinned_fields != data:
             show_status("La tarea cambió. Genera otra vista previa antes de encolar.")
             return

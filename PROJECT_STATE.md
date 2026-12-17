@@ -13,7 +13,7 @@ Fase actual: validación tecnológica e implementación por dependencias. La mis
 | AHDH-06 | Benchmarks | Piloto pareado de frío y caliente con 32/32 parches. Batería independiente de ocho tareas, con 5/8 local, 7/8 híbrido y 8/8 cloud en una ejecución por modo. Falta comparar con el flujo convencional equivalente y evaluar la representatividad. |
 | AHDH-07 | Distribución y operación | Paquete Windows con SHA-256, [instalación y actualización](docs/instalacion.md) y [manual de uso](README.md). La prueba de respaldo conservó la cola y la huella del parche. Quedan la evidencia integral de la revisión final y el informe de entrega. |
 
-La Definición de Terminado sigue abierta. La suite actual pasó 63 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
+La Definición de Terminado sigue abierta. La suite actual pasó 64 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
 
 ## Siguiente unidad
 
@@ -430,3 +430,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - Tk creó una tarea desde el formulario Nueva tarea con un perfil guardado, objetivo y símbolo `RATE`, sin un manifiesto de entrada. La cola persistió el símbolo y procesó la tarea con MiMo. El parche pasó al primer intento, conservó la referencia del perfil y dejó Git limpio. Pasaron 63 pruebas. Evidencia: `validacion-nueva-tarea-gui-mimo.json` y su script.
 
 - El formulario Tk muestra vista previa de revisión Git, alcance editable y referencias. Al encolar después de verla se exige la huella exacta. La prueba avanzó HEAD con la vista abierta y la cola rechazó la tarea. Tras actualizar, se fijó la nueva huella y MiMo pasó al primer intento con Git limpio. Pasaron 63 pruebas. Evidencia: `validacion-vista-previa-gui-mimo.json` y su script.
+
+- Se puede acotar `max_attempts` por tarea con el formulario Tk o el manifiesto con perfil. Omisión hereda el máximo, un valor mayor se rechaza, y el límite elegido queda en vista previa y cola. Tk rechazó 3 contra el máximo 2, encoló 1 y MiMo dejó un parche verificado con Git limpio. Pasaron 64 pruebas. Evidencia: `validacion-presupuesto-intentos-gui.json`.

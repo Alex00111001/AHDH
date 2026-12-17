@@ -61,6 +61,14 @@ class ProjectsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "rutas distintas"):
             self.task(files=["requirements.md"])
 
+    def test_task_can_lower_but_not_raise_project_attempt_limit(self):
+        self.registry.save({**self.profile, "max_attempts": 2}, self.root)
+        self.assertEqual(self.task().max_attempts, 2)
+        self.assertEqual(self.task(max_attempts=1).max_attempts, 1)
+        for limit in (0, 3, 1.0, True):
+            with self.subTest(limit=limit), self.assertRaisesRegex(ValueError, "entre 1 y 2"):
+                self.task(max_attempts=limit)
+
     def test_cloud_requires_consent_and_task_cannot_override_profile(self):
         with self.assertRaisesRegex(ValueError, "allow_cloud"):
             self.registry.save({**self.profile, "planner": "codex-plus"}, self.root)

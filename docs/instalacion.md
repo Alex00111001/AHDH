@@ -17,7 +17,7 @@ La distribución utiliza las dependencias disponibles en el equipo. La aplicaci�
 
 En la ventana de AHDH, abre **Estado** y pulsa **Comprobar entorno** para ver Git, Python y la disponibilidad del modelo local. Puedes elegir un proyecto para consultar su configuración o activar **Consultar ChatGPT Plus** para ver el cupo incluido. La consulta de estado no solicita inferencia.
 
-Para iniciar una tarea desde la GUI, guarda un perfil en **Proyectos** y selecciónalo en **Nueva tarea**. Escribe el objetivo y, si quieres acotar el cambio, indica archivos editables o símbolos. Puedes abrir **Vista previa** para consultar la revisión Git, el alcance editable y las referencias en **Contexto**. Vuelve a **Nueva tarea** y pulsa **Añadir tarea a cola** y luego **Procesar cola**. Si cambian la tarea, la revisión o la configuración que viste, vuelve a generar la vista previa. También puedes abrir un manifiesto JSON existente desde la barra superior.
+Para iniciar una tarea desde la GUI, guarda un perfil en **Proyectos** y selecciónalo en **Nueva tarea**. Escribe el objetivo y, si quieres acotar el cambio, indica archivos editables o símbolos. **Intentos máximos** permite usar un límite inferior al del perfil. En un manifiesto con perfil, el mismo campo se llama `max_attempts`. Al dejarlo vacío se usa el límite del perfil. Puedes abrir **Vista previa** para consultar la revisión Git, el alcance editable y las referencias en **Contexto**. Vuelve a **Nueva tarea** y pulsa **Añadir tarea a cola** y luego **Procesar cola**. Si cambian la tarea, la revisión o la configuración que viste, vuelve a generar la vista previa. También puedes abrir un manifiesto JSON existente desde la barra superior.
 
 ## Actualizar y volver a una versión anterior
 
