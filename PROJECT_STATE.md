@@ -333,3 +333,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Las métricas excluyen de la inferencia de Codex los bloqueos previos por disponibilidad de CLI, sesión o cupo. Se comprobó el conteo cero por etapa con eventos simulados y se mantiene la prueba que verifica que un bloqueo de cupo impide lanzar el subproceso. Pasaron 46 pruebas.
 
 - CLI real de Codex, con un directorio de sesión temporal vacío y separado de la sesión habitual. Tanto planificación como edición quedaron bloqueadas antes de inferencia, con cero llamadas a Codex y MiMo y repositorio limpio. Evidencias: validacion-codex-sin-sesion-a54a88f.json y validacion-editor-codex-sin-sesion-a54a88f.json.
+
+- Paquete `d1412b4a1f47` generado dos veces con SHA-256 idéntico. Desde una extracción limpia pasaron 46 pruebas y la cola mixta CLI/GUI con MiMo. El diagnóstico híbrido bloqueó la primera lectura de cupo por falta de confirmación y pasó al repetir, con sesión Plus y sin créditos de pago habilitados. Evidencias: validacion-paquete-d1412b4.txt y validacion-doctor-d1412b4-repeticion.json.
