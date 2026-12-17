@@ -156,6 +156,24 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(git(self.repo, "diff", "--cached", "--name-only").stdout, b"")
         self.assertEqual(git(self.repo, "rev-parse", "HEAD").stdout.decode().strip(), self.revision)
 
+    def test_review_preserves_local_git_filter_and_checks_canonical_content(self):
+        attributes = self.repo / ".git" / "info" / "attributes"
+        attributes.parent.mkdir(exist_ok=True)
+        attributes.write_bytes(b"price.py filter=ahdh-fixture\n")
+        git(self.repo, "config", "filter.ahdh-fixture.clean", "sed s/^LOCAL_PRICE/PRICE/")
+        git(self.repo, "config", "filter.ahdh-fixture.smudge", "sed s/^PRICE/LOCAL_PRICE/")
+        git(self.repo, "config", "filter.ahdh-fixture.required", "true")
+        self.target.write_bytes(b"LOCAL_PRICE = 9\n")
+        with self.assertRaisesRegex(ReviewError, "cambios locales"):
+            apply_review(self.journal, self.run_id, self.fingerprint)
+        self.assertEqual(self.target.read_bytes(), b"LOCAL_PRICE = 9\n")
+
+        self.target.write_bytes(b"LOCAL_PRICE = 1\n")
+        self.assertEqual(apply_review(self.journal, self.run_id, self.fingerprint), ["price.py"])
+        self.assertEqual(self.target.read_bytes(), b"LOCAL_PRICE = 2\n")
+        self.assertEqual(git(self.repo, "diff", "--cached", "--name-only").stdout, b"")
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD").stdout.decode().strip(), self.revision)
+
     def test_rejects_artifact_altered_after_verification(self):
         self.artifact.write_bytes(self.artifact.read_bytes() + b"\n")
         with self.assertRaises(ReviewError):

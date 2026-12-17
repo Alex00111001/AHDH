@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 
-from .repository import digest, git, git_command, validate_path
+from .repository import digest, git, git_command, repository_environment, validate_path
 
 RUN_ID = re.compile(r"[a-f0-9]{32}")
 GIT_ID = re.compile(r"(?:[a-f0-9]{40}|[a-f0-9]{64})")
@@ -79,7 +79,7 @@ def lock_revision(review):
     # A prepared verify-only transaction locks HEAD and its ref, then aborts without writing refs.
     command = git_command(review.repo, "update-ref", "--stdin")
     with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE) as process:
+                          stderr=subprocess.PIPE, env=repository_environment()) as process:
         try:
             process.stdin.write(f"start\nverify HEAD {review.revision}\nprepare\n".encode())
             process.stdin.flush()

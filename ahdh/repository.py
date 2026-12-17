@@ -2,6 +2,7 @@
 
 import hashlib
 import ntpath
+import os
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
 import subprocess
@@ -12,6 +13,15 @@ SECRET_NAME = re.compile(
     re.I,
 )
 PRIVATE_KEY_SUFFIXES = {".pem", ".key", ".pfx", ".p12", ".ppk", ".jks", ".keystore"}
+GIT_PATH_OVERRIDES = {
+    "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_IMPLICIT_WORK_TREE",
+    "GIT_GRAFT_FILE", "GIT_SHALLOW_FILE", "GIT_PREFIX",
+}
+
+
+def repository_environment():
+    return {key: value for key, value in os.environ.items() if key.upper() not in GIT_PATH_OVERRIDES}
 
 
 def windows_reserved(name):
@@ -31,7 +41,7 @@ def git_command(cwd, *args, preserve_eol=False):
 def git(cwd, *args, check=True, input_data=None, preserve_eol=False):
     return subprocess.run(
         git_command(cwd, *args, preserve_eol=preserve_eol),
-        input=input_data, capture_output=True, check=check, timeout=90,
+        input=input_data, capture_output=True, check=check, timeout=90, env=repository_environment(),
     )
 
 
@@ -54,9 +64,8 @@ def blob_batch(repo, entries):
     # Batch by object ID once per small block to bound the transient Git output.
     for offset in range(0, len(entries), 32):
         block = entries[offset:offset + 32]
-        command = ["git", "-C", str(repo), "cat-file", "--batch"]
-        output = subprocess.run(command, input=b"".join(oid + b"\n" for _, oid, _ in block),
-                                capture_output=True, check=True, timeout=90).stdout
+        output = git(repo, "cat-file", "--batch",
+                     input_data=b"".join(oid + b"\n" for _, oid, _ in block)).stdout
         cursor = 0
         for name, oid, size in block:
             end = output.index(b"\n", cursor)

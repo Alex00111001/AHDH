@@ -13,13 +13,23 @@ Fase actual: validación tecnológica e implementación por dependencias. La mis
 | AHDH-06 | Benchmarks | Piloto pareado de frío y caliente con 32/32 parches. Batería independiente de ocho tareas, con 5/8 local, 7/8 híbrido y 8/8 cloud en una ejecución por modo. La comparación automatizada con llamada directa a MiMo verificó 9/12 por flujo en tres lenguajes. Queda extender la medición pareada hasta la revisión con IA y la aplicación verificada, y evaluar la representatividad. |
 | AHDH-07 | Distribución y operación | Paquete Windows con SHA-256, [instalación y actualización](docs/instalacion.md) y [manual de uso](README.md). La prueba de respaldo conservó la cola y la huella del parche. Quedan la evidencia integral de la revisión final y el informe de entrega. |
 
-La Definición de Terminado sigue abierta. La suite actual pasó 78 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
+La Definición de Terminado sigue abierta. La suite actual pasó 80 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
 
 ## Siguiente unidad
 
 Continuar con la validación automatizada y cerrar la revisión de seguridad. El diagnóstico compartido por CLI y GUI ya oculta marcadores de credenciales reconocidos, con dos pruebas de regresión y una comprobación de salida JSON en Windows. El contexto excluye ubicaciones conocidas de claves SSH, PuTTY, Java KeyStore y .env, incluso cuando se solicitan de forma explícita. La comprobación previa a Codex cubre también formatos comunes de AWS, Google, Slack, JWT y Bearer. Por decisión del usuario se descarta cronometrar el trabajo humano rutinario. La IA revisa calidad y corrección. Secretos, permisos y accesos requieren revisión humana antes de difundir información sensible. Aplicar sigue exigiendo aprobación explícita. Aider sigue pendiente de evaluación directa. El primer ensayo real de embeddings está registrado; queda ampliar la muestra. La [matriz de cierre](docs/informe-validacion.md#criterios-de-terminado) vincula las evidencias disponibles con la misión.
 
 ## Checkpoints
+
+La aplicación de un parche probado con un filtro Git reversible preservó la representación en el árbol de trabajo y rechazó un cambio local previo. HEAD e índice quedaron intactos. Pasaron 80 pruebas en Windows.
+
+Las operaciones Git y los verificadores descartan variables de entorno que sobrescriben las rutas del repositorio. La regresión comprueba que la selección conserva HEAD, blobs y dependencias con rutas heredadas ajenas. La suite Windows pasó 79 pruebas.
+
+Dos controles CLI en AppContainer probaron aislamiento de lectura entre proyectos sintéticos. Cada proceso leyó su copia y recibió acceso denegado al archivo privado del otro. Los dos repositorios quedaron limpios. Evidencia: `validacion-aislamiento-entre-proyectos.json`.
+
+La GUI y la CLI del ZIP `9f96b082f934` mostraron la misma sección de métricas para una revisión real guardada de Astra. El ensayo usó una copia temporal del diario y no repitió la inferencia. Evidencia: `validacion-metricas-astra-cli-gui-9f96b08.json`.
+
+Reproducción sin inferencia del enrutamiento del paquete `9f96b08` con los resultados reales de ContractCase y FeatureCase. Diez decisiones comprobadas: estado inicial, fallo de entorno sintético, fallo local comparable, resultado híbrido y revocación. La evidencia de fallo de entorno conservó el modo local. Evidencia: `benchmark-contratos-c1ed1e8/replay-enrutamiento.json`.
 
 FeatureCase se revisó con Astra Plus usando el nuevo formato. Consumó 16 999 tokens de entrada, 109 de salida y 9,246 s. El revisor identificó límites de cobertura visible en el diff. El estado siguió en revisión y el corpus quedó limpio. Evidencia: `benchmark-contratos-c1ed1e8/feature-revision-verificada.json`.
 

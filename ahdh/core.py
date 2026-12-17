@@ -21,7 +21,7 @@ from .codex_planner import CloudPreflightBlocked, PlannerUnavailable, plan, run_
 from .context import CONTEXT_BYTES, MAX_FILE_BYTES, select_context
 from .credentials import redact_credentials, sanitized_output_tail
 from .isolated_verifier import run_verifier
-from .repository import digest, git, validate_path
+from .repository import digest, git, repository_environment, validate_path
 
 MAX_RESPONSE_BYTES = 256000
 MAX_VERIFICATION_BYTES = 16000
@@ -316,7 +316,7 @@ def verifier_command(args):
 
 def verify(checkout, args, *, isolated_revision=None, verification_run=None, python_zip=None):
     command = verifier_command(args)
-    env = {name: value for name, value in os.environ.items()
+    env = {name: value for name, value in repository_environment().items()
            if name.upper() != "OLLAMA_API_KEY"
            and not name.upper().startswith(("OPENAI_", "AZURE_OPENAI_", "CODEX_", "CHATGPT_"))}
     with tempfile.TemporaryFile() as output:

@@ -1,6 +1,7 @@
 from pathlib import Path
 import os
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -33,6 +34,16 @@ class ContextIndexTests(unittest.TestCase):
 
     def select(self, revision, symbol="shipping"):
         return select_context(self.repo, revision, (), (symbol,), "Change", self.db)
+
+    def test_context_uses_explicit_repository_despite_inherited_git_path_settings(self):
+        elsewhere = str(self.repo.parent / "missing")
+        inherited = {**os.environ, "GIT_DIR": elsewhere, "GIT_OBJECT_DIRECTORY": elsewhere}
+        with patch("ahdh.repository.os", SimpleNamespace(environ=inherited)):
+            revision = git(self.repo, "rev-parse", "HEAD").stdout.decode().strip()
+            context = self.select(revision)
+        self.assertEqual(revision, self.base)
+        self.assertEqual(context.editable, ("shop/shipping.py",))
+        self.assertEqual(context.files["shop/fee.py"], "LIMIT = 5000\n")
 
     def test_versioned_document_cited_in_objective_is_read_only_and_deduplicated(self):
         docs = self.repo / "docs"

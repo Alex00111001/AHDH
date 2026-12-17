@@ -109,10 +109,11 @@ class VerificationTests(unittest.TestCase):
             "CODEX_HOME": "synthetic",
             "CHATGPT_TOKEN": "synthetic",
             "OLLAMA_API_KEY": "synthetic",
+            "GIT_WORK_TREE": "synthetic",
             "AHDH_TEST_VALUE": "preserved",
         }
         env = SimpleNamespace(environ={**os.environ, **variables})
-        with tempfile.TemporaryDirectory() as directory, patch("ahdh.core.os", env):
+        with tempfile.TemporaryDirectory() as directory, patch("ahdh.repository.os", env):
             code = (
                 "import os; "
                 f"assert not set({tuple(variables)[:-1]!r}).intersection(os.environ); "
