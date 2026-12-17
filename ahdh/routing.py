@@ -30,6 +30,7 @@ def choose_route(task, journal, revision):
                 sequences = ("files", "symbols", "verify", "read_only")
                 if (prior.get("editor", "ollama") != task.editor
                         or prior.get("verification_isolation", "trusted") != task.verification_isolation
+                        or prior.get("verification_python_zip") != task.verification_python_zip
                         or any(prior.get(key) != getattr(task, key) for key in keys)
                         or any(tuple(prior.get(key, ())) != getattr(task, key) for key in sequences)
                         or tuple(map(tuple, prior.get("verify_additional", ()))) != task.verify_additional):

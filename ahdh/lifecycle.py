@@ -36,7 +36,10 @@ def revision_at(repo):
 
 
 def snapshot(task):
-    return {**asdict(task), "repo": str(task.repo)}
+    data = {**asdict(task), "repo": str(task.repo)}
+    if task.verification_python_zip is None:
+        del data["verification_python_zip"]
+    return data
 
 
 def resolve_verification(task, journal, revision, context=None):
@@ -82,6 +85,8 @@ def resolve_preview(task, journal, revision):
         "verify": [task.verify, *task.verify_additional],
         "verification_isolation": task.verification_isolation,
     }
+    if task.verification_python_zip is not None:
+        preview["verification_python_zip"] = task.verification_python_zip
     preview["sha256"] = digest(json.dumps(
         {"task": snapshot(task), "preview": preview},
         sort_keys=True, ensure_ascii=False, separators=(",", ":"),

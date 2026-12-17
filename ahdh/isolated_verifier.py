@@ -1,10 +1,12 @@
 """Prepare read-only verifier inputs and launch supported runtimes in AppContainer."""
 
+import hashlib
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from zipfile import is_zipfile
 
 from .appcontainer import run, temporary_profile, verifier_profile_name
 from .context import repository_files
@@ -24,7 +26,27 @@ def copy_runtime(executable, destination):
     return destination / executable.name
 
 
-def run_verifier(checkout, revision, verification_run, command, output):
+def stage_python_zip(spec, destination):
+    limit = 64 * 1024 * 1024
+    digest = hashlib.sha256()
+    remaining = limit
+    path = Path(spec["path"])
+    if not path.is_file():
+        raise ValueError("El ZIP de verificación Python debe ser un archivo local.")
+    with path.open("rb") as source, destination.open("xb") as target:
+        while chunk := source.read(1024 * 1024):
+            remaining -= len(chunk)
+            if remaining < 0:
+                raise ValueError("El ZIP de verificación Python supera 64 MiB.")
+            digest.update(chunk)
+            target.write(chunk)
+    if digest.hexdigest() != spec["sha256"]:
+        raise ValueError("La huella SHA-256 del ZIP de verificación Python cambió.")
+    if not is_zipfile(destination):
+        raise ValueError("La dependencia de verificación Python no es un ZIP válido.")
+
+
+def run_verifier(checkout, revision, verification_run, command, output, *, python_zip=None):
     executable = Path(command[0])
     kind = executable.name.casefold()
     if kind not in {"python.exe", "node.exe"}:
@@ -47,6 +69,10 @@ def run_verifier(checkout, revision, verification_run, command, output):
         tree.mkdir(parents=True)
         runtime.mkdir()
         binary = copy_runtime(executable, runtime)
+        if python_zip is not None and kind == "python.exe":
+            archive = runtime / "dependency.zip"
+            stage_python_zip(python_zip, archive)
+            environment["PYTHONPATH"] = str(archive)
         for name in repository_files(checkout, revision):
             source = checkout / name
             if source.resolve() != source or not source.is_file():

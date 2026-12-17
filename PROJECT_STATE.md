@@ -13,7 +13,7 @@ Fase actual: validación tecnológica e implementación por dependencias. La mis
 | AHDH-06 | Benchmarks | Piloto pareado de frío y caliente con 32/32 parches. Batería independiente de ocho tareas, con 5/8 local, 7/8 híbrido y 8/8 cloud en una ejecución por modo. Falta comparar con el flujo convencional equivalente y evaluar la representatividad. |
 | AHDH-07 | Distribución y operación | Paquete Windows con SHA-256, [instalación y actualización](docs/instalacion.md) y [manual de uso](README.md). La prueba de respaldo conservó la cola y la huella del parche. Quedan la evidencia integral de la revisión final y el informe de entrega. |
 
-La Definición de Terminado sigue abierta. La suite actual pasó 50 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
+La Definición de Terminado sigue abierta. La suite actual pasó 51 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
 
 ## Siguiente unidad
 
@@ -370,3 +370,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - Se comprobó un entorno virtual Python real en Windows: el verificador funciona en modo de confianza y AppContainer lo rechaza con un mensaje que identifica el intérprete y explica la configuración compatible. Pasaron 50 pruebas. Sigue pendiente admitir dependencias externas preparadas para el entorno aislado.
 
 - Prototipo de AppContainer con un ZIP local externo a Git, copiado y comprobado por SHA-256 antes de ejecutar el verificador. Python importó packaging 24.2 desde la copia y el acceso al archivo original fue denegado. La prueba rechazó la base, aceptó el candidato y conservó Git limpio. Evidencias: `validacion-appcontainer-dependencia-externa.json` y el script del mismo nombre. Siguiente paso: integrar la declaración explícita del archivo y su huella en tarea, perfil, vista previa y recuperación.
+
+- Integrado `verification_python_zip` para verificadores Python de AppContainer. El perfil, la vista previa y la cola conservan ruta y SHA-256; la recuperación usa el mismo estado guardado. La prueba real con packaging 24.2 rechazó la base y un ZIP cambiado, aceptó el candidato y no leyó el ZIP original. La comprobación de perfil y cola confirmó la normalización de ruta y el cambio de huella de vista previa al actualizar el SHA-256. Pasaron 51 pruebas. Evidencia: `validacion-appcontainer-zip-integrado.json`. Queda repetir el recorrido completo con MiMo desde CLI y GUI.

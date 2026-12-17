@@ -126,7 +126,11 @@ def launch(journal):
             if entry["event"] == "verification_check":
                 stage = f"Intento {entry['attempt']}" if entry["attempt"] else "Base"
                 details.append(f"{stage} | Control {entry['number']} | Salida {entry['exit_code']}")
-        selection = next((e.get("verification") for e in events if e["event"] == "queued"), None)
+        queued = next((e for e in events if e["event"] == "queued"), {})
+        python_zip = queued.get("task", {}).get("verification_python_zip")
+        if python_zip:
+            details.insert(0, f"Dependencia Python: {python_zip['path']}\nSHA-256: {python_zip['sha256']}")
+        selection = queued.get("verification")
         if selection:
             names = list(selection["profiles"])
             if selection["default_included"]:

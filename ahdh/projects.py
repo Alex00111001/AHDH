@@ -11,7 +11,7 @@ from .core import Task, validation_command
 from .repository import git, validate_path
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,47}")
-PROFILE_FIELDS = {"name", "repo", "verify", "model", "endpoint", "planner", "max_attempts", "allow_cloud", "verification_profiles", "verification_paths", "editor", "allow_cloud_source", "verification_isolation"}
+PROFILE_FIELDS = {"name", "repo", "verify", "model", "endpoint", "planner", "max_attempts", "allow_cloud", "verification_profiles", "verification_paths", "editor", "allow_cloud_source", "verification_isolation", "verification_python_zip"}
 TASK_FIELDS = {"version", "project", "objective", "files", "symbols", "semantic_scope", "verification_profile", "read_only"}
 
 
@@ -79,6 +79,8 @@ class Projects:
                    "allow_cloud": allow_cloud, "verification_profiles": suites, "verification_paths": paths,
                    "editor": task.editor, "allow_cloud_source": data.get("allow_cloud_source") is True,
                    "verification_isolation": task.verification_isolation}
+        if task.verification_python_zip is not None:
+            profile["verification_python_zip"] = task.verification_python_zip
         statement = "INSERT INTO projects (name, settings) VALUES (?, ?)"
         if replace:
             statement += " ON CONFLICT(name) DO UPDATE SET settings=excluded.settings"

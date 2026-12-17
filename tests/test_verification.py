@@ -1,3 +1,4 @@
+import hashlib
 import os
 import sys
 import tempfile
@@ -7,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
+from zipfile import ZipFile
 
 from ahdh.core import verify, verify_task
 from ahdh.repository import git
@@ -44,6 +46,32 @@ class VerificationTests(unittest.TestCase):
             self.assertEqual(status, 0, output)
             with self.assertRaisesRegex(ValueError, "entorno virtual"):
                 verify(root, command, isolated_revision="unused", verification_run=uuid4().hex)
+
+    @unittest.skipUnless(os.name == "nt", "AppContainer requires Windows")
+    def test_appcontainer_imports_pinned_python_zip_and_rejects_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            repo = root / "repo"
+            repo.mkdir()
+            git(repo, "init", "-q", "--template=")
+            (repo / "verify.py").write_text(
+                "from ahdh_fixture_dependency import VALUE\nassert VALUE == 7\n", encoding="utf-8")
+            git(repo, "add", "verify.py")
+            git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                "commit", "-qm", "Base")
+            revision = git(repo, "rev-parse", "HEAD").stdout.decode().strip()
+            archive = root / "fixture.zip"
+            with ZipFile(archive, "x") as package:
+                package.writestr("ahdh_fixture_dependency.py", "VALUE = 7\n")
+            spec = {"path": str(archive), "sha256": hashlib.sha256(archive.read_bytes()).hexdigest()}
+            command = [sys.executable, "verify.py"]
+            status, output = verify(repo, command, isolated_revision=revision,
+                                    verification_run=uuid4().hex, python_zip=spec)
+            self.assertEqual(status, 0, output)
+            with archive.open("ab") as package:
+                package.write(b"changed")
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                verify(repo, command, isolated_revision=revision, verification_run=uuid4().hex, python_zip=spec)
 
     def test_detects_workspace_change_before_next_verifier(self):
         with tempfile.TemporaryDirectory() as directory:

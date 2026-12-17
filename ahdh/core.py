@@ -56,6 +56,7 @@ class Task:
     read_only: tuple[str, ...] = ()
     project: str | None = None
     verification_isolation: str = "trusted"
+    verification_python_zip: dict[str, str] | None = None
 
     @classmethod
     def load(cls, manifest):
@@ -97,6 +98,17 @@ class Task:
         isolation = data.get("verification_isolation", "trusted")
         if isolation not in ("trusted", "appcontainer"):
             raise ValueError("verification_isolation debe ser trusted o appcontainer.")
+        python_zip = data.get("verification_python_zip")
+        if python_zip is not None:
+            if (isolation != "appcontainer" or not isinstance(python_zip, dict)
+                    or python_zip.keys() != {"path", "sha256"}
+                    or not isinstance(python_zip["path"], str)
+                    or Path(python_zip["path"]).suffix.casefold() != ".zip"
+                    or not isinstance(python_zip["sha256"], str)
+                    or not re.fullmatch(r"[a-fA-F0-9]{64}", python_zip["sha256"])):
+                raise ValueError("verification_python_zip requiere AppContainer, una ruta .zip y su SHA-256.")
+            python_zip = {"path": str((base / python_zip["path"]).resolve()),
+                          "sha256": python_zip["sha256"].lower()}
         attempts = data.get("max_attempts", DEFAULT_ATTEMPTS)
         if type(attempts) is not int or not 1 <= attempts <= MAX_ATTEMPTS:
             raise ValueError(f"max_attempts debe ser un entero entre 1 y {MAX_ATTEMPTS}.")
@@ -121,7 +133,7 @@ class Task:
             raise ValueError("La edición cloud requiere allow_cloud_source=true, sin planificador externo ni búsqueda Ollama.")
         return cls(repo, objective, files, symbols, tuple(verify), model, endpoint,
                    planner, attempts, semantic_scope=semantic_scope, verify_additional=additional, editor=editor,
-                   read_only=read_only, verification_isolation=isolation)
+                   read_only=read_only, verification_isolation=isolation, verification_python_zip=python_zip)
 
 
 def local_endpoint(value):
@@ -296,7 +308,7 @@ def verifier_command(args):
     raise ValueError("Usa la ruta al ejecutable instalado, no un alias de ejecución de Windows.")
 
 
-def verify(checkout, args, *, isolated_revision=None, verification_run=None):
+def verify(checkout, args, *, isolated_revision=None, verification_run=None, python_zip=None):
     command = verifier_command(args)
     env = {name: value for name, value in os.environ.items()
            if name.upper() != "OLLAMA_API_KEY"
@@ -306,7 +318,7 @@ def verify(checkout, args, *, isolated_revision=None, verification_run=None):
             status = subprocess.run(command, cwd=checkout, env=env, stdout=output,
                                     stderr=subprocess.STDOUT, timeout=90).returncode
         else:
-            status = run_verifier(checkout, isolated_revision, verification_run, command, output)
+            status = run_verifier(checkout, isolated_revision, verification_run, command, output, python_zip=python_zip)
         size = output.seek(0, 2)
         output.seek(max(0, size - MAX_VERIFICATION_BYTES))
         return status, output.read(MAX_VERIFICATION_BYTES).decode("utf-8", errors="replace")
@@ -319,7 +331,8 @@ def verify_task(checkout, task, record, attempt, revision, expected_patch=b"", v
     for index, command in enumerate(commands, 1):
         clock = time.perf_counter_ns()
         if isolated:
-            status, output = verify(checkout, command, isolated_revision=revision, verification_run=verification_run)
+            status, output = verify(checkout, command, isolated_revision=revision, verification_run=verification_run,
+                                    python_zip=getattr(task, "verification_python_zip", None))
         else:
             status, output = verify(checkout, command)
         elapsed = time.perf_counter_ns() - clock
