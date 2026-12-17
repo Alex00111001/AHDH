@@ -364,3 +364,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - Se incorporó el ensayo reproducible de caída con AppContainer en `benchmarks.validate_windows_isolated_recovery`. La repetición con MiMo pasó y produjo `validacion-appcontainer-caida-repeticion.json`. La suite completa volvió a pasar 49 pruebas.
 
 - El ZIP Windows `068e565c3185` se verificó por SHA-256 y desde una extracción limpia pasó la suite de 49 pruebas y la recuperación real con MiMo en AppContainer. Se cerraron dos procesos, se retiró el perfil y se recuperó hasta revisión con Git intacto. Evidencia: `validacion-appcontainer-caida-paquete-068e565.json`.
+
+- AppContainer ejecutó un verificador Python con `packaging 24.2`, copiado desde el pip disponible al repositorio de evaluación como dependencia versionada. El verificador importó la copia del proyecto, comprobó que pip no era importable, rechazó `2.0rc1` y aceptó `2.0`. Evidencias: `validacion-appcontainer-dependencia-versionada.json` y el script del mismo nombre. Queda verificar dependencias externas a la revisión Git.
