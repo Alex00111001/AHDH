@@ -339,3 +339,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - El diagnóstico de Codex diferencia un cupo al 100 %, un límite activo informado por Codex y una lectura ausente o inválida. Los tres estados impiden iniciar inferencia. Pasaron 47 pruebas con respuestas de cuota sintéticas para esas condiciones.
 
 - Reversión con Git de un parche real de MiMo que ya tenía un commit propio. En un clon desechable se comprobó que la reversión restauró el contenido base del archivo de pruebas y conservó byte a byte un commit posterior de documentación. Evidencia: validacion-reversion-commit-mimo.json. La guía recoge el procedimiento para cambios sin solapamiento.
+
+- Ollama anunció capacidades de generación, visión, herramientas y razonamiento para MiMo 9B y Qwen 3.5 4B, sin capacidad de embeddings. El benchmark ahora comprueba esa capacidad antes de indexar y se verificó que ambos modelos quedan rechazados sin crear informe. Sigue pendiente una comparación con un modelo de embeddings instalado.

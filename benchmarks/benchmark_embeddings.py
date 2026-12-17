@@ -43,6 +43,9 @@ def rank(query, indexed):
 
 def measure(repo, revision, client):
     model = client.local_model(timeout=5)
+    capabilities = client.request("/api/show", {"model": client.model}, timeout=5).get("capabilities")
+    if isinstance(capabilities, list) and "embedding" not in capabilities:
+        raise ValueError(f"Ollama does not advertise embedding support for {client.model}")
     begin = perf_counter()
     entries = search_entries(repo, revision, "django")
     records, _ = metadata_for(repo, entries)
