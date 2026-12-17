@@ -1,6 +1,8 @@
 import hashlib
 import io
+import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -11,12 +13,48 @@ from unittest.mock import patch
 from uuid import uuid4
 from zipfile import ZipFile
 
-from ahdh.core import verify, verify_task
+from ahdh.core import Journal, verify, verify_task
 from ahdh.credentials import sanitized_output_tail
+from ahdh.metrics import read_metrics
 from ahdh.repository import git
 
 
 class VerificationTests(unittest.TestCase):
+    def test_cli_check_reports_revision_result_without_inference(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            repo = root / "repo"
+            repo.mkdir()
+            git(repo, "init", "-q", "--template=")
+            (repo / "rate.py").write_text("RATE = 6\n", encoding="utf-8")
+            git(repo, "add", ".")
+            git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                "commit", "-qm", "Base")
+            revision = git(repo, "rev-parse", "HEAD").stdout.decode().strip()
+            journal = Journal(root / "state")
+            manifest = root / "task.json"
+            command = [sys.executable, "-X", "utf8", "-m", "ahdh", "--state-dir", str(journal.root),
+                       "check", str(manifest), "--expect-revision", revision]
+
+            for code, status in ((0, "checked"), (1, "verification_failed")):
+                manifest.write_text(json.dumps({
+                    "version": 1, "repo": "repo", "objective": "Verify rate",
+                    "files": ["rate.py"], "planner": "codex-plus", "endpoint": "http://127.0.0.1:1",
+                    "verify": [sys.executable, "-c", f"raise SystemExit({code})"],
+                }), encoding="utf-8")
+                result = subprocess.run(command, capture_output=True, encoding="utf-8", timeout=30)
+                self.assertEqual(result.returncode, code, result.stderr)
+                run = json.loads(result.stdout)
+                self.assertEqual(run["status"], status)
+                events = {event["event"] for event in journal.events(run["id"])}
+                self.assertFalse(events & {"planning", "editing", "patch"})
+                metrics = read_metrics(journal, run["id"])
+                self.assertEqual(metrics["verification"]["exit_code"], code)
+                self.assertEqual(metrics["mimo"]["calls"], 0)
+                self.assertEqual(metrics["codex"]["calls"], 0)
+
+            self.assertEqual(git(repo, "status", "--porcelain").stdout, b"")
+
     def test_verifier_process_does_not_inherit_model_credentials(self):
         variables = {
             "OPENAI_API_KEY": "synthetic",

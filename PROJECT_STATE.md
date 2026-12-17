@@ -13,7 +13,7 @@ Fase actual: validación tecnológica e implementación por dependencias. La mis
 | AHDH-06 | Benchmarks | Piloto pareado de frío y caliente con 32/32 parches. Batería independiente de ocho tareas, con 5/8 local, 7/8 híbrido y 8/8 cloud en una ejecución por modo. Falta comparar con el flujo convencional equivalente y evaluar la representatividad. |
 | AHDH-07 | Distribución y operación | Paquete Windows con SHA-256, [instalación y actualización](docs/instalacion.md) y [manual de uso](README.md). La prueba de respaldo conservó la cola y la huella del parche. Quedan la evidencia integral de la revisión final y el informe de entrega. |
 
-La Definición de Terminado sigue abierta. La suite actual pasó 65 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
+La Definición de Terminado sigue abierta. La suite actual pasó 66 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
 
 ## Siguiente unidad
 
@@ -444,3 +444,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - Punto de entrada `check` para CI sin inferencia. Usa la cola y controles por impacto sobre una copia de revisión fija. Una prueba independiente confirmó selección por ruta y consumidor, salida 0 al pasar, 1 al fallar, 2 para una revisión obsoleta, cero llamadas y Git limpio. Evidencia: `validacion-check-ci-incremental.json`. La plataforma CI prepara el manifiesto de rutas afectadas.
 
 - El gráfico de arquitectura quedó versionado en `docs/arquitectura.md`. El diagrama conecta las dos interfaces, la cola común, la selección de contexto, los modos de edición, el comando `check`, la verificación y la aprobación.
+
+- La suite ya ejecuta `check` como proceso CLI en un repositorio sintético. Cubre éxito y fallo, comprueba los códigos de salida, cero llamadas a ambos modelos, ausencia de parche y repositorio limpio. Pasaron 66 pruebas en Windows.
