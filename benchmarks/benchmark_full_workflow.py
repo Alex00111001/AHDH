@@ -63,6 +63,11 @@ def main():
         ahdh = run_ahdh(repo, revision, case, args)
     if git(repo, "status", "--porcelain").stdout or git(repo, "rev-parse", "HEAD").stdout.decode().strip() != revision:
         raise RuntimeError("The evaluation repository changed")
+    model_digest = model.get("digest")
+    if not model_digest or client.local_model().get("digest") != model_digest:
+        raise RuntimeError("The model digest is missing or changed during the benchmark")
+    if any(value != model_digest for value in ahdh["model_digests"]):
+        raise RuntimeError("AHDH used a different model digest")
     baseline = ahdh["baseline_exit"]
     if baseline is not None and manual.get("baseline_exit") is not None and baseline != manual["baseline_exit"]:
         raise RuntimeError("The baseline check differs across flows")
@@ -72,7 +77,9 @@ def main():
         manual_repo = review_clone(repo, revision, patch_dir / "manual-repo")
         manual["review"] = {"repo": str(manual_repo)}
     with args.output.open("x", encoding="utf-8") as file:
-        json.dump({"case": args.case, "revision": revision,
+        json.dump({"case": args.case, "revision": revision, "model": args.model,
+                   "model_digest": model_digest, "model_condition": "prewarmed", "max_attempts": 1,
+                   "manual_references_in_prompt_order": args.read,
                    "order": ["ahdh", "manual"] if args.ahdh_first else ["manual", "ahdh"],
                    "manual": manual, "ahdh": ahdh, "patches": patches}, file, indent=2)
 
@@ -137,8 +144,11 @@ def run_ahdh(repo, revision, case, args):
             review["id"] = run["id"]
     baseline = next((event["exit_code"] for event in events if event["event"] == "baseline"), None)
     error = next((event["error"] for event in reversed(events) if "error" in event), None)
+    model_digests = sorted({event["digest"] for event in events
+                            if event["event"] == "proposal" and event.get("digest")})
     return {"result": run["status"], "wall_seconds": wall, "metrics": metrics,
-            "baseline_exit": baseline, "read_only": args.ahdh_read, "error": error, "review": review}
+            "baseline_exit": baseline, "read_only": args.ahdh_read, "error": error, "review": review,
+            "model_digests": model_digests}
 
 
 if __name__ == "__main__":

@@ -136,6 +136,12 @@ def read_metrics(journal, run):
                                            and e.get("attempt") not in blocked_edits],
                         ("input_tokens", "output_tokens", "cached_input_tokens"))
     codex["reused_plan"] = any(e.get("reused") is True for e in plans)
+    review_events = records("ai_review")
+    reviewer = model_usage(len(review_events),
+                           [(e.get("codex") or {}).get("usage") or {} for e in review_events],
+                           [e for e in review_events if type(e.get("elapsed_ns")) is int],
+                           ("input_tokens", "output_tokens", "cached_input_tokens"))
+    reviewer["models"] = list(dict.fromkeys(e["model"] for e in review_events if e.get("model")))
     codex["quota_snapshots"] = [
         {"stage": "planning" if event["event"] == "plan" else "editing",
          "used_percent": event["used_percent"], "paid_credits": event.get("paid_credits")}
@@ -192,6 +198,7 @@ def read_metrics(journal, run):
             "submitted_to_applied_seconds": elapsed(submitted, applied_at),
         },
         "codex": codex,
+        "ai_review": reviewer,
         "mimo": combined_usage(editor, search),
         "mimo_editor": editor,
         "mimo_search": search,
@@ -259,6 +266,11 @@ def format_metrics(items):
         (r["id"][:12], count(r["context"]["selected_bytes"]), count(r["context"]["editor_prepared_bytes"]),
          count(r["context"]["editor_repeated_bytes"])) for r in items
     ]
+    reviews = [
+        (r["id"][:12], ", ".join(review["models"]), str(review["calls"]),
+         duration(review["seconds"]), usage(review))
+        for r in items if (review := r["ai_review"])["calls"]
+    ]
     quotas = [
         (r["id"][:12], {"planning": "Planificación", "editing": "Edición"}.get(snapshot["stage"], snapshot["stage"]),
          ", ".join(f"{label} {percent:g} %" for label, percent in snapshot["used_percent"].items()),
@@ -271,6 +283,8 @@ def format_metrics(items):
         ("Ejecución", "Codex (E/S)", "MiMo total (E/S)", "Búsqueda (E/S)", "Reintentos", "Memoria comprometida (MiB)", "VRAM modelo (MiB)", "Pasó al primer intento", "Resultado"), models)
         + "\n\nContexto en bytes\n" + table(
             ("Ejecución", "Seleccionado", "Preparado para edición", "Repetido"), contexts)
+        + ("\n\nRevisión con IA\n" + table(
+            ("Ejecución", "Modelo", "Llamadas", "Segundos", "Tokens (E/S)"), reviews) if reviews else "")
         + ("\n\nCupo de la cuenta Codex al consultar\n" + table(
             ("Ejecución", "Etapa", "Cupo usado", "Créditos de pago"), quotas) if quotas else "")
         + "\n\n— sin dato registrado · * conteo parcial")

@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from ahdh.core import Journal
+from ahdh.metrics import format_metrics, read_metrics
 from ahdh.repository import digest, git
 from ahdh.review import ReviewError, apply_review
 
@@ -51,7 +52,8 @@ class ReviewTests(unittest.TestCase):
         from ahdh.ai_review import REVIEW_MODEL, review_with_codex
 
         with patch("ahdh.ai_review.run_structured", return_value=(
-                {"summary": "Check the rate.", "findings": []}, {"paid_credits": False})) as send:
+                {"summary": "Check the rate.", "findings": []},
+                {"paid_credits": False, "usage": {"input_tokens": 131, "output_tokens": 17}})) as send:
             with self.assertRaisesRegex(ReviewError, "Autoriza"):
                 review_with_codex(self.journal, self.run_id, allow_cloud_source=False)
             with self.assertRaisesRegex(ReviewError, "parche cambió"):
@@ -65,7 +67,41 @@ class ReviewTests(unittest.TestCase):
         send.assert_called_once()
         events = [row["event"] for row in self.journal.events(self.run_id)]
         self.assertEqual(events.count("ai_review"), 1)
+        metrics = read_metrics(self.journal, self.run_id)
+        self.assertEqual(metrics["codex"]["calls"], 0)
+        self.assertEqual(metrics["ai_review"]["calls"], 1)
+        self.assertIsNotNone(metrics["ai_review"]["seconds"])
+        rendered = format_metrics([metrics])
+        self.assertIn("Revisión con IA", rendered)
+        self.assertIn("131/17", rendered)
         self.assertFalse({"approved", "applied"}.intersection(events))
+        self.assertEqual(git(self.repo, "status", "--porcelain").stdout, b"")
+
+    def test_ai_review_blocks_synthetic_credentials_even_when_removed_by_patch(self):
+        from ahdh.ai_review import review_with_codex
+        from ahdh.codex_planner import CloudPreflightBlocked
+
+        marker = "ghp_" + "Z" * 36
+        sensitive = f'PRICE = 1\nEXAMPLE = "{marker}"\n'.encode()
+        self.target.write_bytes(sensitive)
+        git(self.repo, "add", "price.py")
+        self.commit("Synthetic credential fixture")
+        revision = git(self.repo, "rev-parse", "HEAD").stdout.decode().strip()
+        self.target.write_bytes(b"PRICE = 1\n")
+        diff = git(self.repo, "diff", "--no-ext-diff", "--no-textconv").stdout
+        self.target.write_bytes(sensitive)
+        self.assertIn(b'-EXAMPLE = "', diff)
+        self.artifact.write_bytes(diff)
+        self.journal.record(self.run_id, "started", repo=str(self.repo), revision=revision)
+        self.journal.record(self.run_id, "patch", sha256=digest(diff))
+
+        with patch("ahdh.codex_planner.executable") as find_binary:
+            with self.assertRaises(CloudPreflightBlocked) as blocked:
+                review_with_codex(self.journal, self.run_id, allow_cloud_source=True)
+            find_binary.assert_not_called()
+        self.assertNotIn(marker, str(blocked.exception))
+        events = {entry["event"] for entry in self.journal.events(self.run_id)}
+        self.assertTrue(events.isdisjoint({"ai_review", "approved", "applied"}))
         self.assertEqual(git(self.repo, "status", "--porcelain").stdout, b"")
 
     def test_requires_matching_approval_and_applies_only_once(self):

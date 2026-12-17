@@ -9,6 +9,44 @@ from ahdh.metrics import read_metrics
 
 
 class RetryTests(unittest.TestCase):
+    def test_failed_checks_stop_at_limit_without_replanning_or_touching_repo(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            repo = home / "repo"
+            repo.mkdir()
+            git(repo, "init", "-q", "--template=")
+            target = repo / "rate.py"
+            target.write_bytes(b"RATE = 10\n")
+            git(repo, "add", ".")
+            git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "Base")
+            task = Task.from_data({
+                "version": 1, "repo": str(repo), "objective": "Set RATE to 11",
+                "files": ["rate.py"], "verify": ["verify.exe"],
+                "planner": "codex-plus", "max_attempts": 2,
+            }, home)
+            journal = Journal(home / "state")
+            with (patch("ahdh.core.plan", return_value=("Change the rate", {})) as planner,
+                  patch("ahdh.core.Ollama") as ollama,
+                  patch("ahdh.core.verify", side_effect=[(1, "Baseline"), (1, "Expected 11, got 12"),
+                                                        (1, "Expected 11, got 13")]) as verify):
+                editor = ollama.return_value
+                editor.resident_vram.return_value = None
+                editor.propose.side_effect = [
+                    ([{"path": "rate.py", "content": "RATE = 12\n"}], {}),
+                    ([{"path": "rate.py", "content": "RATE = 13\n"}], {}),
+                ]
+                run, status = execute(task, journal)
+                planner.assert_called_once()
+                self.assertEqual(editor.propose.call_count, 2)
+                self.assertEqual(verify.call_count, 3)
+                retry = editor.propose.call_args.kwargs
+                self.assertEqual(retry["planner_instruction"], "Change the rate")
+                self.assertEqual(retry["diagnostic"], {"exit_code": 1, "output": "Expected 11, got 12"})
+            self.assertEqual(status, "verification_failed")
+            self.assertEqual(read_metrics(journal, run)["retries"], 1)
+            self.assertEqual(target.read_bytes(), b"RATE = 10\n")
+            self.assertEqual(git(repo, "status", "--porcelain").stdout, b"")
+
     def test_empty_hybrid_proposal_retries_with_baseline_and_reuses_plan(self):
         for proposal in ([], [{"path": "rate.py", "content": "RATE = 10\n"}]):
             with self.subTest(proposal=proposal):
