@@ -79,6 +79,7 @@ def resolve_preview(task, journal, revision):
         "editable": list(context.editable), "context": context.metadata, "omitted": context.omitted,
         "semantic_scope": task.semantic_scope, "verification": verification,
         "verify": [task.verify, *task.verify_additional],
+        "verification_isolation": task.verification_isolation,
     }
     preview["sha256"] = digest(json.dumps(
         {"task": snapshot(task), "preview": preview},

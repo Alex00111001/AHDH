@@ -18,6 +18,7 @@ import winreg
 
 from .codex_planner import CloudPreflightBlocked, PlannerUnavailable, plan, run_structured
 from .context import CONTEXT_BYTES, MAX_FILE_BYTES, select_context
+from .isolated_verifier import run_verifier
 from .repository import digest, git, validate_path
 
 MAX_RESPONSE_BYTES = 256000
@@ -54,6 +55,7 @@ class Task:
     editor: str = "ollama"
     read_only: tuple[str, ...] = ()
     project: str | None = None
+    verification_isolation: str = "trusted"
 
     @classmethod
     def load(cls, manifest):
@@ -92,6 +94,9 @@ class Task:
         if not isinstance(additional, list) or len(additional) > 7:
             raise ValueError("Se admiten hasta ocho comandos por perfil de verificación.")
         additional = tuple(validation_command(command) for command in additional)
+        isolation = data.get("verification_isolation", "trusted")
+        if isolation not in ("trusted", "appcontainer"):
+            raise ValueError("verification_isolation debe ser trusted o appcontainer.")
         attempts = data.get("max_attempts", DEFAULT_ATTEMPTS)
         if type(attempts) is not int or not 1 <= attempts <= MAX_ATTEMPTS:
             raise ValueError(f"max_attempts debe ser un entero entre 1 y {MAX_ATTEMPTS}.")
@@ -115,7 +120,8 @@ class Task:
                                        or planner != "local" or semantic_scope is not None):
             raise ValueError("La edición cloud requiere allow_cloud_source=true, sin planificador externo ni búsqueda Ollama.")
         return cls(repo, objective, files, symbols, tuple(verify), model, endpoint,
-                   planner, attempts, semantic_scope=semantic_scope, verify_additional=additional, editor=editor, read_only=read_only)
+                   planner, attempts, semantic_scope=semantic_scope, verify_additional=additional, editor=editor,
+                   read_only=read_only, verification_isolation=isolation)
 
 
 def local_endpoint(value):
@@ -290,25 +296,29 @@ def verifier_command(args):
     raise ValueError("Usa la ruta al ejecutable instalado, no un alias de ejecución de Windows.")
 
 
-def verify(checkout, args):
+def verify(checkout, args, *, isolated_revision=None):
     command = verifier_command(args)
     env = {name: value for name, value in os.environ.items()
            if name.upper() != "OLLAMA_API_KEY"
            and not name.upper().startswith(("OPENAI_", "AZURE_OPENAI_", "CODEX_", "CHATGPT_"))}
     with tempfile.TemporaryFile() as output:
-        run = subprocess.run(command, cwd=checkout, env=env, stdout=output,
-                             stderr=subprocess.STDOUT, timeout=90)
+        if isolated_revision is None:
+            status = subprocess.run(command, cwd=checkout, env=env, stdout=output,
+                                    stderr=subprocess.STDOUT, timeout=90).returncode
+        else:
+            status = run_verifier(checkout, isolated_revision, command, output)
         size = output.seek(0, 2)
         output.seek(max(0, size - MAX_VERIFICATION_BYTES))
-        return run.returncode, output.read(MAX_VERIFICATION_BYTES).decode("utf-8", errors="replace")
+        return status, output.read(MAX_VERIFICATION_BYTES).decode("utf-8", errors="replace")
 
 
 def verify_task(checkout, task, record, attempt, revision, expected_patch=b""):
     commands = (task.verify, *task.verify_additional)
+    isolated = getattr(task, "verification_isolation", "trusted") == "appcontainer"
     outputs = []
     for index, command in enumerate(commands, 1):
         clock = time.perf_counter_ns()
-        status, output = verify(checkout, command)
+        status, output = verify(checkout, command, isolated_revision=revision) if isolated else verify(checkout, command)
         elapsed = time.perf_counter_ns() - clock
         head = git(checkout, "rev-parse", "--verify", "HEAD^{commit}").stdout.decode().strip()
         if head != revision:
