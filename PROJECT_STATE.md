@@ -426,3 +426,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - Paquete Windows `f15e1d0a824e` reconstruido con el mismo SHA-256. La extracción limpia pasó 63 pruebas. Un ensayo real de Tk y CLI desde el ZIP conservó referencias al reabrir el perfil, verificó el parche al primer intento y mostró la misma métrica en ambas interfaces. Evidencia: `validacion-metrica-primer-intento-paquete-f15e1d0.json`.
 
 - La GUI añadió la pestaña Estado con el mismo diagnóstico que la CLI. Un ensayo Tk comprobó el modelo local y Git, y después activó la consulta opcional de Plus. La cuenta confirmó cupo incluido y créditos de pago desactivados sin solicitar inferencia. Pasaron 63 pruebas. Evidencia: `validacion-estado-gui-plus.json` y su script.
+
+- Tk creó una tarea desde el formulario Nueva tarea con un perfil guardado, objetivo y símbolo `RATE`, sin un manifiesto de entrada. La cola persistió el símbolo y procesó la tarea con MiMo. El parche pasó al primer intento, conservó la referencia del perfil y dejó Git limpio. Pasaron 63 pruebas. Evidencia: `validacion-nueva-tarea-gui-mimo.json` y su script.

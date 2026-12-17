@@ -162,10 +162,9 @@ def launch(journal):
         if run and run.strip():
             render(run.strip())
 
-    def submit(start_now):
+    def submit(load, start_now):
         try:
-            task = projects.load_task(Path(manifest.get()).resolve())
-            run = prepare(task, journal)
+            run = prepare(load(), journal)
         except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
             status.set(str(error))
             return
@@ -350,9 +349,13 @@ def launch(journal):
                 render(value)
         poll_id = root.after(100, poll)
 
-    button = ttk.Button(controls, text="Ejecutar", command=lambda: submit(True))
+    def load_manifest():
+        return projects.load_task(Path(manifest.get()).resolve())
+
+    button = ttk.Button(controls, text="Ejecutar", command=lambda: submit(load_manifest, True))
     button.pack(side="left", padx=(8, 0))
-    ttk.Button(controls, text="Añadir a cola", command=lambda: submit(False)).pack(side="left", padx=(8, 0))
+    ttk.Button(controls, text="Añadir a cola", command=lambda: submit(load_manifest, False)).pack(side="left", padx=(8, 0))
+    new_task_tab(tabs, projects, lambda fields: submit(lambda: projects.resolve_task(fields, Path.cwd()), False))
     process_button = ttk.Button(queue_bar, text="Procesar cola", command=launch_run)
     process_button.pack(side="left")
     cancel_pending = ttk.Button(queue_bar, text="Cancelar seleccionada", command=cancel_selected, state="disabled")
@@ -440,6 +443,35 @@ def project_tab(tabs, projects):
     ttk.Button(bar, text="Guardar perfil", command=save).pack(side="left")
     refresh()
     show(template)
+
+
+def new_task_tab(tabs, projects, enqueue):
+    frame = ttk.Frame(tabs, padding=8)
+    tabs.add(frame, text="Nueva tarea")
+    project = tk.StringVar()
+    symbols = tk.StringVar()
+    ttk.Label(frame, text="Proyecto").pack(anchor="w")
+    selector = ttk.Combobox(frame, textvariable=project, state="readonly",
+                            postcommand=lambda: selector.configure(values=[p["name"] for p in projects.list()]))
+    selector.pack(anchor="w", fill="x")
+    ttk.Label(frame, text="Objetivo").pack(anchor="w", pady=(8, 0))
+    objective = tk.Text(frame, height=4, wrap="word")
+    objective.pack(fill="both", expand=True)
+    ttk.Label(frame, text="Archivos editables (uno por línea)").pack(anchor="w", pady=(8, 0))
+    files = tk.Text(frame, height=3, wrap="none")
+    files.pack(fill="x")
+    ttk.Label(frame, text="Símbolos (separados por espacios)").pack(anchor="w", pady=(8, 0))
+    ttk.Entry(frame, textvariable=symbols).pack(fill="x")
+
+    def add():
+        enqueue({
+            "version": 1, "project": project.get(),
+            "objective": objective.get("1.0", "end-1c").strip(),
+            "files": [line.strip() for line in files.get("1.0", "end-1c").splitlines() if line.strip()],
+            "symbols": symbols.get().split(),
+        })
+
+    ttk.Button(frame, text="Añadir tarea a cola", command=add).pack(anchor="e", pady=(8, 0))
 
 
 def diagnostics_tab(tabs, projects, messages):

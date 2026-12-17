@@ -17,6 +17,8 @@ La distribución utiliza las dependencias disponibles en el equipo. La aplicaci�
 
 En la ventana de AHDH, abre **Estado** y pulsa **Comprobar entorno** para ver Git, Python y la disponibilidad del modelo local. Puedes elegir un proyecto para consultar su configuración o activar **Consultar ChatGPT Plus** para ver el cupo incluido. La consulta de estado no solicita inferencia.
 
+Para iniciar una tarea desde la GUI, guarda un perfil en **Proyectos** y selecciónalo en **Nueva tarea**. Escribe el objetivo y, si quieres acotar el cambio, indica archivos editables o símbolos. Pulsa **Añadir tarea a cola** y luego **Procesar cola**. También puedes abrir un manifiesto JSON existente desde la barra superior.
+
 ## Actualizar y volver a una versión anterior
 
 Detén el procesamiento y cierra las interfaces. Conserva la carpeta de la versión anterior y haz una copia de la carpeta de estado. Extrae la versión nueva en otra carpeta y arráncala con el mismo `--state-dir`. Comprueba `queue` y `projects`. Si necesitas volver atrás después de que una versión cambie el esquema de estado, conserva la carpeta de estado nueva y restaura la copia previa en otra ruta antes de iniciar la versión anterior. Comprueba las tareas que se hayan ejecutado desde la copia antes de volver a encolarlas.

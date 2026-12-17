@@ -95,6 +95,9 @@ class Projects:
 
     def load_task(self, manifest):
         task = json.loads(manifest.read_text(encoding="utf-8-sig"))
+        return self.resolve_task(task, manifest.parent)
+
+    def resolve_task(self, task, base):
         if not isinstance(task, dict):
             raise ValueError("El manifiesto debe ser un objeto JSON.")
         if "project" in task:
@@ -109,7 +112,7 @@ class Projects:
                 commands = profile["verification_profiles"][selected]
                 task["verify"], task["verify_additional"] = commands[0], commands[1:]
             resolved = Task.from_data({**task, "planner": "local"} if profile["planner"] == "auto"
-                                      else task, manifest.parent)
+                                      else task, base)
             policy = None
             if selected is None and profile.get("verification_paths"):
                 policy = {"paths": profile["verification_paths"], "profiles": profile["verification_profiles"]}
@@ -117,4 +120,4 @@ class Projects:
                            auto_cloud=profile["allow_cloud"] if profile["planner"] == "auto" else None)
         if "verification_profile" in task:
             raise ValueError("Selecciona un proyecto para usar un perfil de verificación.")
-        return Task.from_data(task, manifest.parent)
+        return Task.from_data(task, base)
