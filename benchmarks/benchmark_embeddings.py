@@ -1,4 +1,4 @@
-"""Measure local embedding retrieval against the fixed Django reference cases."""
+"""Measure local embedding retrieval against known Python source references."""
 
 import argparse
 from contextlib import closing, nullcontext
@@ -10,7 +10,7 @@ from time import perf_counter
 
 from ahdh.context_index import metadata_for
 from ahdh.core import Ollama, local_endpoint
-from ahdh.repository import digest, git
+from ahdh.repository import digest, git, validate_path
 from ahdh.scheduler import execution_slot
 from ahdh.semantic import search_entries
 from benchmarks.benchmark_semantico import CASES
@@ -79,31 +79,50 @@ def document_vectors(client, documents, model_digest, cache):
     return indexed, reused
 
 
-def measure(repo, revision, client, cache=None):
+def load_cases(path):
+    if path is None:
+        return CASES
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(data, list) or not data:
+        raise ValueError("The case file must contain at least one [query, expected path] pair")
+    cases = []
+    for pair in data:
+        if (not isinstance(pair, list) or len(pair) != 2 or not all(isinstance(item, str) for item in pair)
+                or not pair[0].strip() or len(pair[0].encode("utf-8")) > 1800):
+            raise ValueError("Each benchmark case needs a query of up to 1800 bytes and an expected path")
+        cases.append((pair[0], validate_path(pair[1])))
+    return cases
+
+
+def measure(repo, revision, client, cache=None, *, queries=CASES, scope="django"):
     model = client.local_model(timeout=5)
     capabilities = client.request("/api/show", {"model": client.model}, timeout=5).get("capabilities")
     if isinstance(capabilities, list) and "embedding" not in capabilities:
         raise ValueError(f"Ollama does not advertise embedding support for {client.model}")
     begin = perf_counter()
-    entries = search_entries(repo, revision, "django")
+    entries = search_entries(repo, revision, scope)
     records, _ = metadata_for(repo, entries)
     documents = [(path, "\n".join((path, entry["description"], " ".join(entry["symbols"]),
                                     entry["definition_docs"])))
                  for path, oid, _ in entries if (entry := records[oid]) is not None]
+    available = {path for path, _ in documents}
+    for _, expected in queries:
+        if expected not in available:
+            raise ValueError(f"Expected reference is outside the indexed files: {expected}")
     model_digest = model.get("digest")
     if cache is not None and not model_digest:
         raise ValueError("A model digest is required for the embedding cache")
     indexed, reused = document_vectors(client, documents, model_digest, cache)
     index_seconds = perf_counter() - begin
     cases = []
-    for query, expected in CASES:
+    for query, expected in queries:
         started = perf_counter()
         instruction = "Retrieve the Python source file that implements the requested behavior."
         vector, = embed(client, [f"Instruct: {instruction}\nQuery: {query}"])
         paths = rank(vector, indexed)
         cases.append({"query": query, "expected": expected, "results": paths,
                       "hit_at_3": expected in paths, "query_seconds": perf_counter() - started})
-    return {"revision": revision, "model": client.model, "model_digest": model.get("digest"),
+    return {"revision": revision, "scope": scope, "model": client.model, "model_digest": model_digest,
             "indexed_files": len(indexed), "index_seconds": index_seconds,
             "cache_hits": reused, "embedded_files": len(indexed) - reused,
             "hits_at_3": sum(case["hit_at_3"] for case in cases), "cases": cases}
@@ -116,6 +135,8 @@ def main():
     parser.add_argument("--endpoint", default="http://127.0.0.1:11434")
     parser.add_argument("--model", default="qwen3-embedding:0.6b")
     parser.add_argument("--cache", type=Path, help="Reuse document vectors in this SQLite file")
+    parser.add_argument("--cases", type=Path, help="JSON file of [query, expected path] pairs")
+    parser.add_argument("--scope", default="django", help="Repository-relative Python source directory, or .")
     args = parser.parse_args()
     if args.output.exists() or not args.output.parent.is_dir():
         parser.error("Choose a new report path inside an existing directory")
@@ -127,11 +148,13 @@ def main():
             parser.error("Choose a cache path outside the corpus and separate from the report")
     revision = git(repo, "rev-parse", "HEAD").stdout.decode().strip()
     try:
+        queries = load_cases(args.cases)
+        scope = "." if args.scope == "." else validate_path(args.scope)
         client = Ollama(local_endpoint(args.endpoint), args.model)
         with execution_slot() as acquired:
             if not acquired:
                 parser.error("AHDH is already running a task")
-            report = measure(repo, revision, client, args.cache)
+            report = measure(repo, revision, client, args.cache, queries=queries, scope=scope)
     except (OSError, ValueError, KeyError, TypeError, sqlite3.Error) as error:
         parser.error(str(error))
     with args.output.open("x", encoding="utf-8") as file:
