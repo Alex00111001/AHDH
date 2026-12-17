@@ -25,7 +25,7 @@ from .repository import digest, git
 from .review import RUN_ID
 from .routing import choose_route
 
-TERMINAL = {"review", "verification_failed", "planner_blocked", "failed", "cancelled", "interrupted", "stale"}
+TERMINAL = {"review", "checked", "verification_failed", "planner_blocked", "failed", "cancelled", "interrupted", "stale"}
 
 
 class RunBusy(ValueError):
@@ -38,6 +38,8 @@ def revision_at(repo):
 
 def snapshot(task):
     data = {**asdict(task), "repo": str(task.repo)}
+    if not task.verification_only:
+        del data["verification_only"]
     if task.verification_python_zip is None:
         del data["verification_python_zip"]
     return data
@@ -253,7 +255,7 @@ def existing_recovery(journal, run):
             "AND json_extract(data, '$.recovered_from') = ? ORDER BY seq DESC", (run,)
         ).fetchall()
     for (child,) in rows:
-        if last_status(journal.events(child)) in (None, "review"):
+        if last_status(journal.events(child)) in (None, "review", "checked"):
             return child
     return None
 
@@ -273,8 +275,8 @@ def recover(journal, run):
         if child is not None:
             return child
         status = last_status(events)
-        if status == "review":
-            raise ValueError("La ejecución ya tiene una revisión terminada.")
+        if status in {"review", "checked"}:
+            raise ValueError("La ejecución ya terminó correctamente.")
         if status is None:
             finish_run(journal, run, "interrupted", {})
         cleanup(journal, run)

@@ -58,6 +58,7 @@ class Task:
     project: str | None = None
     verification_isolation: str = "trusted"
     verification_python_zip: dict[str, str] | None = None
+    verification_only: bool = False
 
     @classmethod
     def load(cls, manifest):
@@ -408,6 +409,8 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
             clock = time.perf_counter_ns()
             before, baseline_log = verify_task(checkout, task, event, 0, revision, b"", run)
             event("baseline", exit_code=before, output=baseline_log, elapsed_ns=time.perf_counter_ns() - clock)
+            if task.verification_only:
+                return finish("checked" if before == 0 else "verification_failed", exit_code=before)
             editor = Ollama(task.endpoint, task.model) if task.editor == "ollama" else None
             model = editor.local_model() if editor else None
             objective = task.objective

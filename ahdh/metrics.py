@@ -8,7 +8,7 @@ from .lifecycle import TERMINAL
 
 RESULT_LABELS = {
     "queued": "en cola", "running": "en curso", "cancel_requested": "cancelando",
-    "review": "en revisión", "applied": "aplicada", "verification_failed": "falló pruebas",
+    "review": "en revisión", "checked": "verificación aprobada", "applied": "aplicada", "verification_failed": "falló pruebas",
     "planner_blocked": "plan bloqueado", "failed": "fallida", "cancelled": "cancelada",
     "interrupted": "interrumpida", "stale": "Git cambió", "unknown": "sin estado",
 }
@@ -154,6 +154,10 @@ def read_metrics(journal, run):
                             records("semantic_response"), records("semantic_timing"))
     tests = records("attempt_verification") or records("verified")
     baseline, _ = first("baseline")
+    verification_only = task.get("verification_only", False)
+    verification_exit = baseline.get("exit_code") if verification_only else None
+    if tests:
+        verification_exit = tests[-1]["exit_code"]
     rejected = records("proposal_rejected")
     verification_attempts = [
         {"number": e.get("attempt", e.get("attempts", 1)), "exit_code": e["exit_code"],
@@ -179,6 +183,7 @@ def read_metrics(journal, run):
         "model": "codex-plus" if cloud_only else task.get("model", started.get("model")),
         "revision": queued.get("revision", started.get("revision")),
         "result": outcome,
+        "verification_only": verification_only,
         "timing": {
             "queue_seconds": elapsed(submitted, begin if begin is not None else ended if ended is not None else now),
             "execution_seconds": elapsed(begin, ended if ended is not None else now),
@@ -202,7 +207,7 @@ def read_metrics(journal, run):
         },
         "retries": max(0, editor["calls"] + cloud_calls - 1),
         "verification": {
-            "exit_code": tests[-1]["exit_code"] if tests else None,
+            "exit_code": verification_exit,
             "baseline_exit_code": baseline.get("exit_code"),
             "first_attempt_passed": first_pass,
             "attempts": verification_attempts,

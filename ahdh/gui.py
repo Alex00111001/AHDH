@@ -123,13 +123,17 @@ def launch(journal):
         checks = [e for e in events if e["event"] == "attempt_verification"]
         if not checks:
             checks = [e for e in events if e["event"] == "verified"]
+        queued = next((e for e in events if e["event"] == "queued"), {})
         details = [f"Intento {entry.get('attempt', 1)} | Código de salida {entry['exit_code']}\n{entry['output']}"
                    for entry in checks]
+        if queued.get("task", {}).get("verification_only"):
+            base = next((entry for entry in events if entry["event"] == "baseline"), None)
+            if base:
+                details.append(f"Revisión comprobada | Código de salida {base['exit_code']}\n{base['output']}")
         for entry in events:
             if entry["event"] == "verification_check":
                 stage = f"Intento {entry['attempt']}" if entry["attempt"] else "Base"
                 details.append(f"{stage} | Control {entry['number']} | Salida {entry['exit_code']}")
-        queued = next((e for e in events if e["event"] == "queued"), {})
         python_zip = queued.get("task", {}).get("verification_python_zip")
         if python_zip:
             details.insert(0, f"Dependencia Python: {python_zip['path']}\nSHA-256: {python_zip['sha256']}")

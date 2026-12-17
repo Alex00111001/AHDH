@@ -33,6 +33,17 @@ En una copia Git del producto:
 
 El ZIP se construye a partir del commit indicado y tiene un comprobante SHA-256. El estado operativo, los resultados y las credenciales se gestionan fuera del paquete.
 
+## Verificar una revisión desde CI
+
+Indica el perfil y las rutas o símbolos afectados en un manifiesto de tarea. Fija el commit que el sistema de CI acaba de comprobar:
+
+```powershell
+$revision = git rev-parse HEAD
+py -3.12 -m ahdh --state-dir 'C:\Datos\AHDH-ci' check tarea.json --expect-revision $revision
+```
+
+`check` selecciona los controles por los mismos perfiles y reglas que el flujo de edición. Ejecuta las pruebas en una copia del commit con el aislamiento configurado. Registra el resultado en el diario y devuelve 0 si los controles pasan, 1 si fallan y 2 ante un error de entrada como una revisión distinta. El comando usa cero llamadas a MiMo o Codex y no genera parches. La plataforma de CI debe preparar el manifiesto con sus rutas afectadas.
+
 ## Comprobar un respaldo
 
 Cierra AHDH y asegúrate de que la cola ha terminado o se ha cancelado antes de copiar la carpeta de estado. Copia la carpeta completa, incluidos `history.sqlite` y `artifacts`, en una ruta nueva. Los repositorios de los proyectos se respaldan por separado y las revisiones registradas siguen apuntando a sus rutas originales.

@@ -1,6 +1,7 @@
 """Run AHDH from a terminal or open its native desktop interface."""
 
 import argparse
+from dataclasses import replace
 import json
 from pathlib import Path
 import subprocess
@@ -24,6 +25,9 @@ def main():
     run.add_argument("manifest", type=Path)
     run.add_argument("--expect-revision", help="Revisión completa que debe coincidir con HEAD")
     run.add_argument("--expect-preview", help="Huella SHA-256 devuelta por preview")
+    check = commands.add_parser("check", help="Verificar una revisión sin solicitar edición ni inferencia")
+    check.add_argument("manifest", type=Path)
+    check.add_argument("--expect-revision", help="Revisión completa que debe coincidir con HEAD")
     preview = commands.add_parser("preview", help="Previsualizar contexto, ruta y pruebas sin encolar")
     preview.add_argument("manifest", type=Path)
     show = commands.add_parser("show", help="Consultar el historial y el resultado de una ejecución")
@@ -126,7 +130,7 @@ def main():
             completed = process_queue(journal, notify=lambda run, event: print(
                 f"{run} · {event}", file=sys.stderr, flush=True))
             print(json.dumps(completed))
-            return int(any(item["status"] not in {"review", "cancelled"} for item in completed))
+            return int(any(item["status"] not in {"review", "checked", "cancelled"} for item in completed))
         if args.command == "cancel":
             request_cancel(journal, args.id)
             status = wait_cancel(journal, args.id)
@@ -135,8 +139,12 @@ def main():
         if args.command == "recover":
             run_id = recover(journal, args.id)
         else:
-            run_id = prepare(projects.load_task(args.manifest.resolve()), journal,
-                             expected_revision=args.expect_revision, expected_preview=args.expect_preview)
+            task = projects.load_task(args.manifest.resolve())
+            if args.command == "check":
+                task = replace(task, planner="local", auto_cloud=None, editor="ollama",
+                               semantic_scope=None, verification_only=True)
+            run_id = prepare(task, journal, expected_revision=args.expect_revision,
+                             expected_preview=getattr(args, "expect_preview", None))
         print(f"Ejecución: {run_id}", file=sys.stderr, flush=True)
         if args.command == "enqueue":
             print(json.dumps({"id": run_id, "status": "queued"}))
@@ -147,7 +155,7 @@ def main():
         print(error, file=sys.stderr)
         return 2
     print(json.dumps({"id": run_id, "status": status}))
-    return 0 if status == "review" else 130 if status == "cancelled" else 1
+    return 0 if status in {"review", "checked"} else 130 if status == "cancelled" else 1
 
 
 if __name__ == "__main__":
