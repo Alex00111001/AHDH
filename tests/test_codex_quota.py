@@ -20,13 +20,14 @@ class CodexQuotaTests(unittest.TestCase):
 
     def test_refuses_unavailable_or_unconfirmed_allowance(self):
         for changes in ({"credits": {}}, {"credits": {"hasCredits": True}},
+                        {"credits": {"hasCredits": False, "unlimited": True}},
                         {"primary": {"usedPercent": 100}}, {"primary": {"usedPercent": False}},
                         {"primary": []}, {"rateLimitReachedType": "limit"}):
             with self.subTest(changes=changes), self.assertRaises(PlannerUnavailable):
                 included_usage({"rateLimits": {**self.bucket, **changes}})
 
     def test_refuses_paid_or_unconfirmed_additional_credits(self):
-        for credits in ({"hasCredits": True}, {}, []):
+        for credits in ({"hasCredits": True}, {"hasCredits": False, "unlimited": True}, {}, []):
             with self.subTest(credits=credits), self.assertRaises(PlannerUnavailable):
                 included_usage({"rateLimits": self.bucket, "rateLimitsByLimitId": {
                     "additional": {"credits": credits},

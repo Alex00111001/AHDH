@@ -34,6 +34,9 @@ def main():
     show.add_argument("id")
     review = commands.add_parser("review", help="Mostrar el parche verificado y su huella SHA-256")
     review.add_argument("id")
+    ai_review = commands.add_parser("review-ai", help="Pedir una revisión consultiva del parche a Codex Plus")
+    ai_review.add_argument("id")
+    ai_review.add_argument("--allow-cloud-source", action="store_true", help="Autorizar el envío del parche")
     apply = commands.add_parser("apply", help="Aplicar un parche previamente revisado")
     apply.add_argument("id")
     apply.add_argument("--approve-sha256", required=True, help="Huella exacta del parche aprobado")
@@ -100,6 +103,11 @@ def main():
         print(json.dumps(events, indent=2, ensure_ascii=False))
         return 0
     try:
+        if args.command == "review-ai":
+            from .ai_review import review_with_codex
+            report = review_with_codex(journal, args.id, allow_cloud_source=args.allow_cloud_source)
+            print(json.dumps(report, indent=2, ensure_ascii=False))
+            return 0
         if args.command == "search":
             print(json.dumps(semantic_search(args.repo.resolve(strict=True), args.query, args.scope,
                                              args.endpoint, args.model, args.limit,

@@ -13,7 +13,7 @@ Fase actual: validación tecnológica e implementación por dependencias. La mis
 | AHDH-06 | Benchmarks | Piloto pareado de frío y caliente con 32/32 parches. Batería independiente de ocho tareas, con 5/8 local, 7/8 híbrido y 8/8 cloud en una ejecución por modo. Falta comparar con el flujo convencional equivalente y evaluar la representatividad. |
 | AHDH-07 | Distribución y operación | Paquete Windows con SHA-256, [instalación y actualización](docs/instalacion.md) y [manual de uso](README.md). La prueba de respaldo conservó la cola y la huella del parche. Quedan la evidencia integral de la revisión final y el informe de entrega. |
 
-La Definición de Terminado sigue abierta. La suite actual pasó 70 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
+La Definición de Terminado sigue abierta. La suite actual pasó 71 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
 
 ## Siguiente unidad
 
@@ -468,3 +468,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - AHDH comprueba la disponibilidad del modelo local antes de ejecutar el verificador o consultar a Codex en tareas híbridas. La prueba de desconexión confirmó que ambos se omiten cuando Ollama no responde. Tras el arranque de Ollama por el usuario, MiMo produjo parches dentro del alcance con una instrucción contradictoria en una referencia de solo lectura y en el diagnóstico de un reintento. Los dos quedaron en revisión y Git limpio. Evidencia: `validacion-instrucciones-externas-mimo-ollama.json`. Pasaron 70 pruebas.
 
 - Batería local actualizada en producto `a6b3918` y corpus `2640a76` con MiMo ya residente y el analizador TypeScript configurado. Pasaron 7/8 al finalizar y 5/8 al primer intento. JavaScriptPricingCase falló tras el límite. Evidencia: `benchmark-ocho-local-a6b3918.json`. La matriz de cierre contiene 15 de 21 criterios con evidencia operativa en el alcance ensayado y 6 abiertos o parciales.
+
+- Revisor consultivo bajo demanda con GPT-6.3 Astra y sesión ChatGPT Plus. `review-ai ID --allow-cloud-source` y la GUI requieren consentimiento para enviar objetivo y diff. El informe queda ligado a la huella y se reutiliza sin otra llamada. La prueba real usó un parche sintético, registró la respuesta de Astra y la mostró desde Tk. No se aprobó ni aplicó el parche. Evidencia: `validacion-revisor-astra-plus.json`. La comprobación de cuota rechaza también datos de créditos ilimitados y la GUI describe el saldo consultado.

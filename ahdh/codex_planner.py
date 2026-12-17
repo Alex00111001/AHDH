@@ -114,6 +114,11 @@ def account_status(binary, env, cwd):
             reader.join(timeout=2)
 
 
+def has_no_paid_credits(credits):
+    return (isinstance(credits, dict) and credits.get("hasCredits") is False
+            and credits.get("unlimited", False) is False)
+
+
 def included_usage(quotas):
     if not isinstance(quotas, dict):
         raise PlannerUnavailable("No se pudo comprobar el cupo incluido de Codex.")
@@ -124,15 +129,13 @@ def included_usage(quotas):
     other = quotas.get("rateLimitsByLimitId")
     if other is None:
         other = {}
-    if (not isinstance(credits, dict) or credits.get("hasCredits") is not False
-            or not isinstance(other, dict)):
+    if not has_no_paid_credits(credits) or not isinstance(other, dict):
         raise PlannerUnavailable("No se pudo confirmar una sesión sin saldo de créditos de pago.")
     for entry in other.values():
         if not isinstance(entry, dict):
             raise PlannerUnavailable("No se pudo comprobar el cupo incluido de Codex.")
         extra_credits = entry.get("credits")
-        if extra_credits is not None and (
-                not isinstance(extra_credits, dict) or extra_credits.get("hasCredits") is not False):
+        if extra_credits is not None and not has_no_paid_credits(extra_credits):
             raise PlannerUnavailable("No se pudo confirmar una sesión sin saldo de créditos de pago.")
     windows = {}
     if bucket.get("rateLimitReachedType"):
@@ -161,7 +164,7 @@ def codex_environment():
     return env
 
 
-def run_structured(prompt, output_schema):
+def run_structured(prompt, output_schema, *, model=None, effort="low"):
     if CREDENTIAL_MARKERS.search(prompt):
         raise CloudPreflightBlocked(
             "El envío a Codex se bloqueó porque el texto contiene una posible credencial."
@@ -178,7 +181,8 @@ def run_structured(prompt, output_schema):
         schema.write_text(json.dumps(output_schema), encoding="utf-8")
         command = [
             binary, "-a", "never", *CODEX_CONFIG,
-            "-c", 'web_search="disabled"', "-c", 'model_reasoning_effort="low"',
+            "-c", 'web_search="disabled"', "-c", f'model_reasoning_effort="{effort}"',
+            *(["--model", model] if model else []),
             "--disable", "shell_tool", "--disable", "unified_exec", "--disable", "view_image",
             "--disable", "apps", "--disable", "hooks", "--disable", "multi_agent",
             "--disable", "memories", "--disable", "remote_plugin",

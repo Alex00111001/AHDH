@@ -3,6 +3,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from ahdh.core import Journal
 from ahdh.repository import digest, git
@@ -45,6 +46,27 @@ class ReviewTests(unittest.TestCase):
     def commit(self, message):
         git(self.repo, "-c", "user.name=Evaluation", "-c", "user.email=ahdh@example.invalid",
             "commit", "--allow-empty", "-qm", message)
+
+    def test_ai_review_requires_consent_and_caches_without_approval(self):
+        from ahdh.ai_review import REVIEW_MODEL, review_with_codex
+
+        with patch("ahdh.ai_review.run_structured", return_value=(
+                {"summary": "Check the rate.", "findings": []}, {"paid_credits": False})) as send:
+            with self.assertRaisesRegex(ReviewError, "Autoriza"):
+                review_with_codex(self.journal, self.run_id, allow_cloud_source=False)
+            with self.assertRaisesRegex(ReviewError, "parche cambió"):
+                review_with_codex(self.journal, self.run_id, allow_cloud_source=True,
+                                  expected_sha256="0" * 64)
+            send.assert_not_called()
+            first = review_with_codex(self.journal, self.run_id, allow_cloud_source=True)
+            again = review_with_codex(self.journal, self.run_id, allow_cloud_source=True)
+        self.assertEqual(first, again)
+        self.assertEqual(first["model"], REVIEW_MODEL)
+        send.assert_called_once()
+        events = [row["event"] for row in self.journal.events(self.run_id)]
+        self.assertEqual(events.count("ai_review"), 1)
+        self.assertFalse({"approved", "applied"}.intersection(events))
+        self.assertEqual(git(self.repo, "status", "--porcelain").stdout, b"")
 
     def test_requires_matching_approval_and_applies_only_once(self):
         with self.assertRaises(ReviewError):

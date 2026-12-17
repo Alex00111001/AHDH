@@ -9,6 +9,7 @@ import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
+from .ai_review import REVIEW_MODEL, review_with_codex
 from .core import MAX_ATTEMPTS, MODEL
 from .diagnostics import check_environment
 from .projects import Projects
@@ -86,6 +87,7 @@ def launch(journal):
     plan_view = tab("Plan")
     checks_view = tab("Verificación")
     patch_view = tab("Cambios para revisar")
+    reviewer_view = tab("Revisión IA")
     metrics_view = tab("Métricas")
     queue_frame = ttk.Frame(tabs)
     tabs.add(queue_frame, text="Cola")
@@ -129,6 +131,7 @@ def launch(journal):
         recover_button.configure(state=state)
         cancel_button.configure(state="normal" if busy and active else "disabled")
         apply_button.configure(state="normal" if not busy and reviewed else "disabled")
+        reviewer_button.configure(state="normal" if not busy and reviewed else "disabled")
         process_button.configure(state=state)
 
     def render(run):
@@ -172,6 +175,8 @@ def launch(journal):
         fill(checks_view, "\n\n".join(details))
         fill(patch_view, "")
         fill(metrics_view, format_metrics([read_metrics(journal, run)]))
+        report = next((entry for entry in reversed(events) if entry["event"] == "ai_review"), None)
+        fill(reviewer_view, json.dumps(report, indent=2, ensure_ascii=False) if report else "")
         if patch:
             try:
                 reviewed = load_review(journal, run)
@@ -279,7 +284,7 @@ def launch(journal):
         processing = True
         stop_processing.clear()
         set_busy(True)
-        for view in (events_view, patch_view, context_view, dependencies_view, plan_view, checks_view, metrics_view):
+        for view in (events_view, patch_view, reviewer_view, context_view, dependencies_view, plan_view, checks_view, metrics_view):
             fill(view, "")
         status.set(f"En cola · {run}" if run else "Procesando cola…")
 
@@ -309,6 +314,29 @@ def launch(journal):
             cancel_button.configure(state="disabled")
             return True
         return False
+
+    def request_ai_review():
+        if reviewed is None:
+            return
+        review = reviewed
+        if not messagebox.askyesno(
+            "Revisión con Codex Plus",
+            f"¿Enviar el objetivo y el parche a {REVIEW_MODEL} para recibir observaciones?\n\nSHA-256: {review.sha256}",
+            parent=root, default="no",
+        ):
+            return
+        set_busy(True)
+        status.set("Codex está revisando el parche…")
+
+        def worker():
+            try:
+                review_with_codex(journal, review.run, allow_cloud_source=True, expected_sha256=review.sha256)
+            except Exception as error:
+                messages.put(("rejected", (review.run, str(error))))
+            else:
+                messages.put(("ai_review_result", review.run))
+
+        threading.Thread(target=worker, daemon=False).start()
 
     def approve():
         if reviewed is None:
@@ -372,6 +400,10 @@ def launch(journal):
             elif kind == "error":
                 status.set(value)
                 set_busy(False)
+            elif kind == "ai_review_result":
+                render(value)
+                tabs.select(reviewer_view.master)
+                status.set("Revisión IA lista · el parche sigue pendiente de aprobación.")
             elif kind == "rejected":
                 run, message = value
                 render(run)
@@ -414,6 +446,8 @@ def launch(journal):
     recover_button.pack(side="left", padx=(8, 0))
     cancel_button = ttk.Button(review_bar, text="Cancelar tarea", command=cancel, state="disabled")
     cancel_button.pack(side="left", padx=(8, 0))
+    reviewer_button = ttk.Button(review_bar, text="Revisar con IA…", command=request_ai_review, state="disabled")
+    reviewer_button.pack(side="left", padx=(8, 0))
     apply_button = ttk.Button(review_bar, text="Aprobar y aplicar…", command=approve, state="disabled")
     apply_button.pack(side="left", padx=(8, 0))
     poll_id = root.after(100, poll)
@@ -586,7 +620,7 @@ def diagnostics_tab(tabs, projects, messages):
             codex = report.get("codex")
             if codex:
                 if codex["ok"]:
-                    lines.append("ChatGPT Plus · cupo incluido · créditos de pago desactivados")
+                    lines.append("ChatGPT Plus · cupo incluido · sin saldo de créditos de pago")
                     lines.extend(f"{label} · {value:g} % usado" for label, value in codex["used_percent"].items())
                 else:
                     lines.append(f"Codex · {codex['error']}")

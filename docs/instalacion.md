@@ -33,6 +33,16 @@ En una copia Git del producto:
 
 El ZIP se construye a partir del commit indicado y tiene un comprobante SHA-256. El estado operativo, los resultados y las credenciales se gestionan fuera del paquete.
 
+## Pedir una revisión a Codex
+
+Abre un parche verificado y pulsa **Revisar con IA…**. Confirma el envío del objetivo y del diff. En la CLI, la confirmación es explícita:
+
+```powershell
+py -3.12 -m ahdh review-ai ID --allow-cloud-source
+```
+
+AHDH solicita GPT-6.3 Astra con tu sesión ChatGPT Plus y aplica la comprobación de cuota previa. La revisión guarda observaciones, consumo y huella del parche en el historial. Repetirla para la misma ejecución y huella recupera el informe guardado. La aplicación del parche sigue requiriendo aprobación humana. [Modelos de Codex](https://learn.chatgpt.com/docs/models)
+
 ## Verificar una revisión desde CI
 
 Indica el perfil y las rutas o símbolos afectados en un manifiesto de tarea. Fija el commit que el sistema de CI acaba de comprobar:
