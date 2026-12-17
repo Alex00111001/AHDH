@@ -337,3 +337,5 @@ Completar la comparación de flujo convencional con intervención humana, evalua
 - Paquete `d1412b4a1f47` generado dos veces con SHA-256 idéntico. Desde una extracción limpia pasaron 46 pruebas y la cola mixta CLI/GUI con MiMo. El diagnóstico híbrido bloqueó la primera lectura de cupo por falta de confirmación y pasó al repetir, con sesión Plus y sin créditos de pago habilitados. Evidencias: validacion-paquete-d1412b4.txt y validacion-doctor-d1412b4-repeticion.json.
 
 - El diagnóstico de Codex diferencia un cupo al 100 %, un límite activo informado por Codex y una lectura ausente o inválida. Los tres estados impiden iniciar inferencia. Pasaron 47 pruebas con respuestas de cuota sintéticas para esas condiciones.
+
+- Reversión con Git de un parche real de MiMo que ya tenía un commit propio. En un clon desechable se comprobó que la reversión restauró el contenido base del archivo de pruebas y conservó byte a byte un commit posterior de documentación. Evidencia: validacion-reversion-commit-mimo.json. La guía recoge el procedimiento para cambios sin solapamiento.

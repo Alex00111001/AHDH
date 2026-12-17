@@ -57,3 +57,5 @@ if ($LASTEXITCODE -eq 0) { git apply --reverse -- $parche }
 ```
 
 Comprueba luego `git status --short` y `git diff`. Si HEAD cambió, el parche ya se confirmó mediante un commit o hay trabajo adicional en esas rutas, este procedimiento requiere revisar el historial y los cambios antes de operar. El diario de AHDH conserva el evento histórico de aplicación.
+
+Si el parche ya se guardó en un commit propio, identifica ese commit y revisa su diff y los cambios posteriores. El procedimiento validado para un árbol limpio y sin cambios posteriores superpuestos es `git revert ID_DEL_COMMIT`. Git registra la reversión mediante un nuevo commit. Si se producen conflictos, revisa los archivos afectados antes de continuar. El ensayo restauró el archivo del parche y conservó un commit posterior e independiente de documentación.
