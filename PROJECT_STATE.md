@@ -434,3 +434,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - Se puede acotar `max_attempts` por tarea con el formulario Tk o el manifiesto con perfil. Omisión hereda el máximo, un valor mayor se rechaza, y el límite elegido queda en vista previa y cola. Tk rechazó 3 contra el máximo 2, encoló 1 y MiMo dejó un parche verificado con Git limpio. Pasaron 64 pruebas. Evidencia: `validacion-presupuesto-intentos-gui.json`.
 
 - La consulta de cuenta y la inferencia estructurada de Codex comparten opciones que desactivan analítica y exportadores OpenTelemetry de logs, métricas y trazas para esos procesos. El diagnóstico real confirmó Plus con créditos de pago desactivados. Un plan sintético posterior funcionó con el cupo incluido y envió el objetivo y una ruta, sin código fuente. No se editaron ajustes globales de Codex.
+
+- Paquete Windows `d277feee04b3` reconstruido con SHA-256 idéntico. En extracción limpia pasaron 64 pruebas y tres recorridos Tk: rechazo de vista previa obsoleta y posterior parche MiMo, rechazo de intentos por encima del perfil y consulta Plus sin inferencia. Evidencias: informes `validacion-paquete-d277fee-*.json`.
