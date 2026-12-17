@@ -1,5 +1,37 @@
 # Arquitectura de AHDH
 
+## Flujo de una tarea
+
+```mermaid
+flowchart TD
+    CODEX["Codex interactivo"] --> CLI["CLI de AHDH"]
+    CI["CI local"] -->|"check"| CLI
+    GUI["Ventana de AHDH"] --> Q["Cola y supervisor compartidos"]
+    CLI --> Q
+    Q --> CTX["Contexto y controles por impacto"]
+    GIT["Repositorio Git · revisión fijada"] --> CTX
+    CTX --> BASE["Verificar la revisión en una copia"]
+    BASE -->|"check"| REPORT["Guardar resultado y salida de pruebas"]
+    BASE -->|Tarea de edición| MODE{"Modo autorizado"}
+    MODE -->|Local| MIMO["MiMo edita en Ollama"]
+    MODE -->|Híbrido| PLAN["Codex Plus planifica con el objetivo y las rutas"]
+    PLAN --> MIMO
+    MODE -->|Edición cloud| REMOTE["Codex Plus recibe el código autorizado y propone cambios"]
+    MIMO --> VERIFY["Verificar candidato"]
+    REMOTE --> VERIFY
+    VERIFY -->|"Falla en local o híbrido y quedan intentos"| RETRY["Dar el diagnóstico a MiMo y conservar el plan"]
+    RETRY --> MIMO
+    VERIFY -->|"Falla y se agota el límite"| REPORT
+    VERIFY -->|Pasa| REVIEW["Parche y huella SHA-256 pendientes de aprobación"]
+    REVIEW -->|Aprobación explícita| APPLY["Comprobar huella, revisión y archivos antes de aplicar"]
+    APPLY -->|Comprobaciones correctas| GIT
+    Q -.-> STATE["SQLite y artefactos · perfiles, cola, historial y métricas"]
+    REPORT -.-> STATE
+    REVIEW -.-> STATE
+```
+
+El supervisor usa el mismo diario para cancelar o recuperar una tarea. Los controles se ejecutan según el aislamiento configurado en el perfil.
+
 ## Componentes y ciclo de vida
 
 Codex invoca la CLI de AHDH. La CLI y la ventana Tk comparten el núcleo local, el diario SQLite y los artefactos. La CLI ofrece diagnóstico, vista previa, cola, métricas y revisión. La ventana presenta proyectos, progreso, pruebas y parches, y permite cancelar, recuperar y aprobar tareas.

@@ -442,3 +442,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - Si un archivo editable Python o web no está indexado, la selección automática conserva los controles predeterminados y lista ese archivo en la vista previa. Se verificó en el corpus TypeScript sin analizador opcional, con selección por ruta y comprobación de tipos como respaldo. El parche pasó ambos controles tras un reintento y Git quedó limpio. Evidencia: `validacion-typescript-verificacion-respaldo.json`.
 
 - Punto de entrada `check` para CI sin inferencia. Usa la cola y controles por impacto sobre una copia de revisión fija. Una prueba independiente confirmó selección por ruta y consumidor, salida 0 al pasar, 1 al fallar, 2 para una revisión obsoleta, cero llamadas y Git limpio. Evidencia: `validacion-check-ci-incremental.json`. La plataforma CI prepara el manifiesto de rutas afectadas.
+
+- El gráfico de arquitectura quedó versionado en `docs/arquitectura.md`. El diagrama conecta las dos interfaces, la cola común, la selección de contexto, los modos de edición, el comando `check`, la verificación y la aprobación.
