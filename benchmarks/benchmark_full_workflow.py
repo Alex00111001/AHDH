@@ -86,8 +86,6 @@ def run_manual(repo, revision, client, model, case, references, patch_output=Non
     except (ValueError, KeyError) as error:
         manual = {"result": "proposal_failed", "error": str(error),
                   "files": sorted(files), "source_bytes": sum(len(text.encode()) for text in files.values())}
-    else:
-        manual["result"] = "verified" if manual["verification_exit"] == 0 else "verification_failed"
     manual["wall_seconds"] = perf_counter() - manual_started
     return manual
 

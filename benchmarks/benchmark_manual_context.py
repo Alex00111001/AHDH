@@ -20,17 +20,29 @@ def evaluate(repo, revision, client, model, case, files, patch_output=None):
         args = case.get("verify", ["py.exe", "-3.12", "-B", "-m", "tests.check_cases", case["case"]])
         baseline, _ = verify(checkout, args)
         request_started = perf_counter()
-        edits, usage = client.propose(case["objective"], files, case["files"], model)
-        generation_seconds = perf_counter() - request_started
-        apply_proposal(checkout, {path: files[path] for path in case["files"]}, edits)
-        result, diagnostic = verify(checkout, args)
-        if result == 0 and patch_output is not None:
-            patch_output.write_bytes(git(checkout, "diff", "--no-ext-diff", "--no-textconv",
-                                         "--binary", revision).stdout)
+        usage = generation_seconds = None
+        verdict = {"result": "proposal_failed", "verification_exit": None, "verification_output": None}
+        try:
+            edits, usage = client.propose(case["objective"], files, case["files"], model)
+            generation_seconds = perf_counter() - request_started
+            apply_proposal(checkout, {path: files[path] for path in case["files"]}, edits)
+            patch = git(checkout, "diff", "--no-ext-diff", "--no-textconv", "--binary", revision).stdout
+            if not patch:
+                raise ValueError("The proposal did not change tracked files")
+        except (ValueError, KeyError, TypeError) as error:
+            if generation_seconds is None:
+                generation_seconds = perf_counter() - request_started
+            verdict["error"] = str(error)
+        else:
+            result, diagnostic = verify(checkout, args)
+            verdict.update(result="verified" if result == 0 else "verification_failed",
+                           verification_exit=result, verification_output=diagnostic)
+            if result == 0 and patch_output is not None:
+                patch_output.write_bytes(patch)
     return {
         "source_bytes": sum(len(content.encode()) for content in files.values()),
-        "files": sorted(files), "baseline_exit": baseline, "verification_exit": result,
-        "verification_output": diagnostic, "generation_seconds": generation_seconds,
+        "files": sorted(files), "baseline_exit": baseline, **verdict,
+        "generation_seconds": generation_seconds,
         "total_seconds": perf_counter() - started, "usage": usage,
     }
 
