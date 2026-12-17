@@ -37,6 +37,10 @@ Para comparar la edición completa, ejecutar Aider por lote con MiMo mediante `o
 
 Comprobación del 16 de diciembre de 2026. Aider no estaba disponible en PATH ni como paquete de Python 3.12. La consulta a Ollama en el puerto local 11434 devolvió conexión rechazada. La compatibilidad con MiMo y los resultados de ambos ensayos siguen pendientes de ejecución.
 
+El entorno actual tiene MiMo disponible en Ollama y un ejecutable local de uv. Aider no aparece en PATH, en Python 3.12 ni como ejecutable o rueda identificable en las cachés revisadas. La ejecución con Aider requiere autorización para preparar un entorno temporal.
+
+Para el ensayo aislado, usar un clon desechable de `2640a76` y fijar la versión de Aider. Usar `ollama_chat/mimo-v2.6:9b` con `OLLAMA_API_BASE` en loopback, una configuración explícita de prueba y un archivo de entorno vacío. La primera medición de RepoMap usa `--show-repo-map` y un presupuesto fijo de `--map-tokens`. Para medir edición, usar `--message-file`, `--read` para referencias, `--no-auto-commits`, `--no-dirty-commits`, `--no-auto-lint`, `--no-auto-test`, `--no-check-update`, `--no-analytics` y `--no-suggest-shell-commands`. Medir pruebas desde el mismo verificador independiente y contar las solicitudes reales de Ollama. [Opciones oficiales](https://aider.chat/docs/config/options.html) · [Ollama en Aider](https://aider.chat/docs/llms/ollama.html)
+
 ## Confinamiento de verificadores en Windows
 
 Windows 11 Pro, compilación 26300. La consulta de solo lectura `Get-CimInstance Win32_OptionalFeature -Filter "Name='Containers-DisposableClientVM'"` devolvió `InstallState=2`, que indica Windows Sandbox deshabilitado. Tampoco se encontró `wsb.exe` ni Docker en PATH. La consulta de WSL informó que el subsistema no está instalado. [Estados de características de Windows](https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-optionalfeature)
