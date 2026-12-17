@@ -2,9 +2,11 @@ import os
 import sys
 import tempfile
 import unittest
+import venv
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+from uuid import uuid4
 
 from ahdh.core import verify, verify_task
 from ahdh.repository import git
@@ -29,6 +31,19 @@ class VerificationTests(unittest.TestCase):
             )
             status, output = verify(Path(directory), [sys.executable, "-c", code])
         self.assertEqual(status, 0, output)
+
+    @unittest.skipUnless(os.name == "nt", "AppContainer requires Windows")
+    def test_virtualenv_is_supported_in_trusted_mode_and_rejected_in_appcontainer(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            environment = root / "venv"
+            venv.EnvBuilder(with_pip=False).create(environment)
+            executable = environment / "Scripts" / "python.exe"
+            command = [str(executable), "-c", "import sys; assert sys.prefix != sys.base_prefix"]
+            status, output = verify(root, command)
+            self.assertEqual(status, 0, output)
+            with self.assertRaisesRegex(ValueError, "entorno virtual"):
+                verify(root, command, isolated_revision="unused", verification_run=uuid4().hex)
 
     def test_detects_workspace_change_before_next_verifier(self):
         with tempfile.TemporaryDirectory() as directory:

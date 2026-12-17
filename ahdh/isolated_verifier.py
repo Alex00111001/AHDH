@@ -30,6 +30,12 @@ def run_verifier(checkout, revision, verification_run, command, output):
     if kind not in {"python.exe", "node.exe"}:
         raise ValueError("El aislamiento AppContainer admite verificadores Python y Node.")
     if kind == "python.exe" and not all((executable.parent / name).is_dir() for name in ("Lib", "DLLs")):
+        if (executable.parent.parent / "pyvenv.cfg").is_file():
+            raise ValueError(
+                "AppContainer no admite el intérprete de un entorno virtual. Indica el Python base "
+                "y usa dependencias versionadas que el verificador pueda importar, o elige el modo "
+                "de confianza si necesitas usar ese entorno virtual."
+            )
         raise ValueError("AppContainer necesita una instalación estándar de Python con Lib y DLLs.")
     environment = {key: os.environ[key] for key in ("SystemRoot", "USERPROFILE", "LOCALAPPDATA")}
     profile = verifier_profile_name(verification_run)

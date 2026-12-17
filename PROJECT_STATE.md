@@ -13,7 +13,7 @@ Fase actual: validación tecnológica e implementación por dependencias. La mis
 | AHDH-06 | Benchmarks | Piloto pareado de frío y caliente con 32/32 parches. Batería independiente de ocho tareas, con 5/8 local, 7/8 híbrido y 8/8 cloud en una ejecución por modo. Falta comparar con el flujo convencional equivalente y evaluar la representatividad. |
 | AHDH-07 | Distribución y operación | Paquete Windows con SHA-256, [instalación y actualización](docs/instalacion.md) y [manual de uso](README.md). La prueba de respaldo conservó la cola y la huella del parche. Quedan la evidencia integral de la revisión final y el informe de entrega. |
 
-La Definición de Terminado sigue abierta. La suite actual pasó 49 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
+La Definición de Terminado sigue abierta. La suite actual pasó 50 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
 
 ## Siguiente unidad
 
@@ -366,3 +366,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - El ZIP Windows `068e565c3185` se verificó por SHA-256 y desde una extracción limpia pasó la suite de 49 pruebas y la recuperación real con MiMo en AppContainer. Se cerraron dos procesos, se retiró el perfil y se recuperó hasta revisión con Git intacto. Evidencia: `validacion-appcontainer-caida-paquete-068e565.json`.
 
 - AppContainer ejecutó un verificador Python con `packaging 24.2`, copiado desde el pip disponible al repositorio de evaluación como dependencia versionada. El verificador importó la copia del proyecto, comprobó que pip no era importable, rechazó `2.0rc1` y aceptó `2.0`. Evidencias: `validacion-appcontainer-dependencia-versionada.json` y el script del mismo nombre. Queda verificar dependencias externas a la revisión Git.
+
+- Se comprobó un entorno virtual Python real en Windows: el verificador funciona en modo de confianza y AppContainer lo rechaza con un mensaje que identifica el intérprete y explica la configuración compatible. Pasaron 50 pruebas. Sigue pendiente admitir dependencias externas preparadas para el entorno aislado.
