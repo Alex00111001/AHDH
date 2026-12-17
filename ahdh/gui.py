@@ -13,7 +13,7 @@ from .core import MODEL
 from .diagnostics import check_environment
 from .projects import Projects
 from .semantic import semantic_search
-from .lifecycle import prepare, recover, request_cancel, wait_cancel
+from .lifecycle import prepare, preview_task, recover, request_cancel, wait_cancel
 from .scheduler import process_queue, tasks
 from .metrics import format_metrics, read_metrics
 from .review import apply_review, load_review, read_patch
@@ -162,9 +162,10 @@ def launch(journal):
         if run and run.strip():
             render(run.strip())
 
-    def submit(load, start_now):
+    def submit(load, start_now, *, preview=None):
         try:
-            run = prepare(load(), journal)
+            run = prepare(load(), journal, expected_revision=preview["revision"] if preview else None,
+                          expected_preview=preview["sha256"] if preview else None)
         except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
             status.set(str(error))
             return
@@ -355,7 +356,19 @@ def launch(journal):
     button = ttk.Button(controls, text="Ejecutar", command=lambda: submit(load_manifest, True))
     button.pack(side="left", padx=(8, 0))
     ttk.Button(controls, text="Añadir a cola", command=lambda: submit(load_manifest, False)).pack(side="left", padx=(8, 0))
-    new_task_tab(tabs, projects, lambda fields: submit(lambda: projects.resolve_task(fields, Path.cwd()), False))
+    def show_preview(load):
+        try:
+            preview = preview_task(load(), journal)
+        except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
+            status.set(str(error))
+            return None
+        fill(context_view, json.dumps(preview, indent=2, ensure_ascii=False))
+        tabs.select(context_view.master)
+        status.set("Vista previa · vuelve a Nueva tarea para encolar.")
+        return preview
+
+    new_task_tab(tabs, projects, show_preview, lambda load, preview: submit(load, False, preview=preview),
+                 status.set)
     process_button = ttk.Button(queue_bar, text="Procesar cola", command=launch_run)
     process_button.pack(side="left")
     cancel_pending = ttk.Button(queue_bar, text="Cancelar seleccionada", command=cancel_selected, state="disabled")
@@ -445,7 +458,7 @@ def project_tab(tabs, projects):
     show(template)
 
 
-def new_task_tab(tabs, projects, enqueue):
+def new_task_tab(tabs, projects, show_preview, enqueue, show_status):
     frame = ttk.Frame(tabs, padding=8)
     tabs.add(frame, text="Nueva tarea")
     project = tk.StringVar()
@@ -463,15 +476,34 @@ def new_task_tab(tabs, projects, enqueue):
     ttk.Label(frame, text="Símbolos (separados por espacios)").pack(anchor="w", pady=(8, 0))
     ttk.Entry(frame, textvariable=symbols).pack(fill="x")
 
-    def add():
-        enqueue({
+    pinned_fields = pinned_preview = None
+
+    def fields():
+        return {
             "version": 1, "project": project.get(),
             "objective": objective.get("1.0", "end-1c").strip(),
             "files": [line.strip() for line in files.get("1.0", "end-1c").splitlines() if line.strip()],
             "symbols": symbols.get().split(),
-        })
+        }
 
-    ttk.Button(frame, text="Añadir tarea a cola", command=add).pack(anchor="e", pady=(8, 0))
+    def preview():
+        nonlocal pinned_fields, pinned_preview
+        data = fields()
+        result = show_preview(lambda: projects.resolve_task(data, Path.cwd()))
+        if result is not None:
+            pinned_fields, pinned_preview = data, result
+
+    def add():
+        data = fields()
+        if pinned_preview is not None and pinned_fields != data:
+            show_status("La tarea cambió. Genera otra vista previa antes de encolar.")
+            return
+        enqueue(lambda: projects.resolve_task(data, Path.cwd()), pinned_preview)
+
+    actions = ttk.Frame(frame)
+    actions.pack(fill="x", pady=(8, 0))
+    ttk.Button(actions, text="Vista previa", command=preview).pack(side="left")
+    ttk.Button(actions, text="Añadir tarea a cola", command=add).pack(side="right")
 
 
 def diagnostics_tab(tabs, projects, messages):

@@ -428,3 +428,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - La GUI añadió la pestaña Estado con el mismo diagnóstico que la CLI. Un ensayo Tk comprobó el modelo local y Git, y después activó la consulta opcional de Plus. La cuenta confirmó cupo incluido y créditos de pago desactivados sin solicitar inferencia. Pasaron 63 pruebas. Evidencia: `validacion-estado-gui-plus.json` y su script.
 
 - Tk creó una tarea desde el formulario Nueva tarea con un perfil guardado, objetivo y símbolo `RATE`, sin un manifiesto de entrada. La cola persistió el símbolo y procesó la tarea con MiMo. El parche pasó al primer intento, conservó la referencia del perfil y dejó Git limpio. Pasaron 63 pruebas. Evidencia: `validacion-nueva-tarea-gui-mimo.json` y su script.
+
+- El formulario Tk muestra vista previa de revisión Git, alcance editable y referencias. Al encolar después de verla se exige la huella exacta. La prueba avanzó HEAD con la vista abierta y la cola rechazó la tarea. Tras actualizar, se fijó la nueva huella y MiMo pasó al primer intento con Git limpio. Pasaron 63 pruebas. Evidencia: `validacion-vista-previa-gui-mimo.json` y su script.
