@@ -460,3 +460,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - Tk muestra una pestaña Dependencias para la vista previa y el historial de tareas, con importaciones que aportaron contexto, consumidores detectados y controles seleccionados. Un ensayo real de Tk comprobó `rate.py → config.py`, el consumidor `verify.py` y su perfil de contrato. Se conservó la carga de historiales antiguos con datos parciales. Evidencia: `validacion-vista-dependencias-gui.json`.
 
 - El supervisor compartido aplica el aislamiento de cola para cualquier comprobación ejecutada por ID, incluida una recuperación desde Tk. La prueba recuperó una comprobación fallida mientras había una edición pendiente. Comprobó que la edición siguió en cola, hubo cero llamadas a modelos y Git quedó limpio. Evidencia: `validacion-check-recuperacion-gui.json`.
+
+- Una prueba CLI real canceló un `check` con dos procesos activos, verificó su cierre y la limpieza de temporales, y obtuvo `checked` al recuperar la misma revisión. La edición previa quedó en cola y ambos recorridos registraron cero llamadas a modelos. Evidencia: `validacion-check-cancelacion-recuperacion.json` y su script.
