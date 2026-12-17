@@ -6,7 +6,7 @@ from ctypes import wintypes as w
 import json
 import sqlite3
 
-from .lifecycle import TERMINAL, RunBusy, finish_run, ownership, request_cancel, run_job
+from .lifecycle import TERMINAL, RunBusy, finish_run, ownership, queued_event, request_cancel, run_job
 from .process_tree import api, close
 
 create_mutex = api("CreateMutexW", w.HANDLE, c.c_void_p, w.BOOL, w.LPCWSTR)
@@ -61,9 +61,9 @@ def execution_slot():
         close(handle)
 
 
-def process_queue(journal, until=None, notify=lambda run, event: None, stop=lambda: False, *, only=None):
-    if only is not None:
-        until = only
+def process_queue(journal, until=None, notify=lambda run, event: None, stop=lambda: False):
+    target = queued_event(journal.events(until)) if until else None
+    verification_only = bool(target and target["task"].get("verification_only"))
     finished = []
     interrupted = False
 
@@ -90,7 +90,7 @@ def process_queue(journal, until=None, notify=lambda run, event: None, stop=lamb
                     return finished
                 for job in jobs:
                     state, run = job["status"], job["id"]
-                    if only is not None and run != only:
+                    if verification_only and run != until:
                         continue
                     if state in ("running", "cancel_requested"):
                         # The global slot guarantees no managed worker is currently using this journal.

@@ -458,3 +458,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - Paquete Windows `3d368e18022f` reconstruido con el mismo SHA-256 y 68 pruebas aprobadas desde extracción limpia. El índice `indice-entrega-ahdh-3d368e1.json` registra tamaños y SHA-256 del paquete, corpus independiente y evidencias representativas. Los informes históricos conservan su revisión original.
 
 - Tk muestra una pestaña Dependencias para la vista previa y el historial de tareas, con importaciones que aportaron contexto, consumidores detectados y controles seleccionados. Un ensayo real de Tk comprobó `rate.py → config.py`, el consumidor `verify.py` y su perfil de contrato. Se conservó la carga de historiales antiguos con datos parciales. Evidencia: `validacion-vista-dependencias-gui.json`.
+
+- El supervisor compartido aplica el aislamiento de cola para cualquier comprobación ejecutada por ID, incluida una recuperación desde Tk. La prueba recuperó una comprobación fallida mientras había una edición pendiente. Comprobó que la edición siguió en cola, hubo cero llamadas a modelos y Git quedó limpio. Evidencia: `validacion-check-recuperacion-gui.json`.
