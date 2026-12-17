@@ -13,7 +13,7 @@ Fase actual: validación tecnológica e implementación por dependencias. La mis
 | AHDH-06 | Benchmarks | Piloto pareado de frío y caliente con 32/32 parches. Batería independiente de ocho tareas, con 5/8 local, 7/8 híbrido y 8/8 cloud en una ejecución por modo. Falta comparar con el flujo convencional equivalente y evaluar la representatividad. |
 | AHDH-07 | Distribución y operación | Paquete Windows con SHA-256, [instalación y actualización](docs/instalacion.md) y [manual de uso](README.md). La prueba de respaldo conservó la cola y la huella del parche. Quedan la evidencia integral de la revisión final y el informe de entrega. |
 
-La Definición de Terminado sigue abierta. La suite actual pasó 51 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
+La Definición de Terminado sigue abierta. La suite actual pasó 52 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
 
 ## Siguiente unidad
 
@@ -376,3 +376,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - Con un ZIP Python externo fijado por SHA-256, MiMo llegó a revisión en la CLI tras detener y recuperar el supervisor, y también desde una ventana Tk accionada automáticamente. La CLI cerró los dos procesos de prueba y retiró el perfil y los temporales. La GUI mostró la huella y Git quedó limpio. Evidencia: `validacion-appcontainer-zip-mimo-cli-gui.json` y el script del mismo nombre.
 
 - Paquete Windows `c476c37a4db0` reconstruido con SHA-256 idéntico. Desde extracción limpia arrancó `ahdh.cmd`, pasaron 51 pruebas y se repitió el flujo real de MiMo con ZIP Python por CLI y Tk. La recuperación de CLI cerró los dos procesos y retiró perfil y temporales; Tk mostró la huella y ambos parches quedaron en revisión con Git limpio. Evidencia: `validacion-appcontainer-zip-paquete-c476c37.json`.
+
+- La consulta de cuenta y la inferencia de Codex comparten un entorno que descarta las variables de credenciales de OpenAI, Azure OpenAI, ChatGPT y Ollama que AHDH conoce. Se conserva `CODEX_HOME` para localizar la sesión. La prueba comprueba ambos procesos y la consulta real confirmó Plus con cupo incluido y créditos de pago desactivados, sin iniciar inferencia. Pasaron 52 pruebas. El editor cloud sigue recibiendo el código de salida del verificador sin su texto.

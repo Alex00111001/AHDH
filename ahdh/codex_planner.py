@@ -141,8 +141,13 @@ def included_usage(quotas):
 
 
 def codex_environment():
-    return {key: value for key, value in os.environ.items()
-           if key.upper() == "CODEX_HOME" or not key.upper().startswith(("OPENAI_", "CODEX_", "CHATGPT_"))}
+    prefixes = ("OPENAI_", "AZURE_OPENAI_", "CODEX_", "CHATGPT_")
+    env = {}
+    for key, value in os.environ.items():
+        name = key.upper()
+        if name == "CODEX_HOME" or (name != "OLLAMA_API_KEY" and not name.startswith(prefixes)):
+            env[key] = value
+    return env
 
 
 def run_structured(prompt, output_schema):

@@ -1,5 +1,6 @@
 import json
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from ahdh.codex_planner import PlannerUnavailable, included_usage, run_structured
@@ -46,6 +47,26 @@ class CodexQuotaTests(unittest.TestCase):
             with self.assertRaises(PlannerUnavailable):
                 run_structured("Synthetic task", {})
         launch.assert_not_called()
+
+    def test_codex_preflight_and_inference_receive_filtered_environment(self):
+        variables = {
+            "OPENAI_API_KEY": "synthetic",
+            "AZURE_OPENAI_API_KEY": "synthetic",
+            "CODEX_API_KEY": "synthetic",
+            "CHATGPT_TOKEN": "synthetic",
+            "OLLAMA_API_KEY": "synthetic",
+            "CODEX_HOME": "profile-location",
+            "PATH": "runtime-location",
+        }
+        with (patch("ahdh.codex_planner.os", SimpleNamespace(environ=variables)),
+              patch("ahdh.codex_planner.executable", return_value="codex.exe"),
+              patch("ahdh.codex_planner.account_status", return_value={}) as preflight,
+              patch("ahdh.codex_planner.subprocess.run", side_effect=TimeoutError) as infer,
+              self.assertRaises(TimeoutError)):
+            run_structured("Synthetic task", {})
+        allowed = {key: variables[key] for key in ("CODEX_HOME", "PATH")}
+        self.assertEqual(preflight.call_args.args[1], allowed)
+        self.assertEqual(infer.call_args.kwargs["env"], allowed)
 
     def test_cloud_editor_does_not_send_raw_verification_output(self):
         files = {"price.py": "PRICE = 1\n"}
