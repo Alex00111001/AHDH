@@ -136,3 +136,7 @@ Para reproducir cada pareja, ejecuta [el comparador](../benchmarks/benchmark_ful
 ### Prioridad de importaciones mencionadas en el objetivo
 
 La comparación entre `35cf1dc` y `0f56a84` usó la revisión de evaluación `2640a76` y el mismo MiMo. En los seis casos Python, la aceptación final se mantuvo en 6/6 y la del primer intento pasó de 4/6 a 5/6. Checkout conservó los 971 bytes de código y pasó con una llamada en lugar de dos. El total de entrada Python bajó de 3704 a 2862 tokens. Son dos pasadas de una batería pequeña. JavaScript falló en ambas y TypeScript se detuvo antes de inferencia porque el analizador opcional no estaba configurado. Evidencia: `benchmark-orden-dependencias-resumen.json`.
+
+### Repetición JavaScript y TypeScript
+
+Al configurar un compilador TypeScript 6.0.3 ya disponible, TypeScriptRateCase aprobó en el primer intento, con 229 tokens de entrada. JavaScriptPricingCase falló en dos repeticiones del objetivo original y dos con el verificador como referencia de solo lectura. Añadir los cuatro valores esperados del verificador al objetivo permitió aprobar las dos repeticiones tras un reintento, usando los mismos archivos editables y el mismo verificador. Los resultados se limitan a esos casos y al modelo MiMo instalado.
