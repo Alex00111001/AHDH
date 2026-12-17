@@ -153,6 +153,19 @@ def read_metrics(journal, run):
     search = semantic_usage(records("semantic_context"), records("semantic_request"),
                             records("semantic_response"), records("semantic_timing"))
     tests = records("attempt_verification") or records("verified")
+    baseline, _ = first("baseline")
+    rejected = records("proposal_rejected")
+    verification_attempts = [
+        {"number": e.get("attempt", e.get("attempts", 1)), "exit_code": e["exit_code"],
+         "seconds": seconds(e["elapsed_ns"]) if "elapsed_ns" in e else None}
+        for e in tests
+    ]
+    first_pass = None
+    if verification_attempts:
+        initial = verification_attempts[0]
+        first_pass = initial["number"] == 1 and initial["exit_code"] == 0
+    elif any(e.get("attempt") == 1 for e in rejected):
+        first_pass = False
     test_times = [e.get("elapsed_ns") for e in records("baseline") + tests]
     test_elapsed = seconds(sum(test_times)) if test_times and all(type(ns) is int for ns in test_times) else None
 
@@ -190,8 +203,10 @@ def read_metrics(journal, run):
         "retries": max(0, editor["calls"] + cloud_calls - 1),
         "verification": {
             "exit_code": tests[-1]["exit_code"] if tests else None,
-            "attempts": [{"number": e.get("attempt", 1), "exit_code": e["exit_code"],
-                          "seconds": seconds(e["elapsed_ns"]) if "elapsed_ns" in e else None} for e in tests],
+            "baseline_exit_code": baseline.get("exit_code"),
+            "first_attempt_passed": first_pass,
+            "attempts": verification_attempts,
+            "rejected_proposals": [{"number": e.get("attempt"), "reason": e.get("reason")} for e in rejected],
         },
     }
 
@@ -231,6 +246,7 @@ def format_metrics(items):
         (r["id"][:12], usage(r["codex"]), usage(r["mimo"]), usage(r["mimo_search"]), str(r["retries"]),
          mib(r["resources"]["worker_peak_commit_bytes"]),
          mib(r["resources"]["model_resident_vram_bytes"]),
+         {True: "Sí", False: "No"}.get(r["verification"]["first_attempt_passed"], "—"),
          RESULT_LABELS.get(r["result"], r["result"]))
         for r in items
     ]
@@ -247,7 +263,7 @@ def format_metrics(items):
     return ("Tiempos en segundos\n" + table(
         ("Ejecución", "Modo", "Cola", "Total activo", "Codex", "MiMo total", "Búsqueda", "Pruebas", "Espera revisión", "Hasta aplicar"), timing)
         + "\n\nTokens de entrada/salida\n" + table(
-        ("Ejecución", "Codex (E/S)", "MiMo total (E/S)", "Búsqueda (E/S)", "Reintentos", "Memoria comprometida (MiB)", "VRAM modelo (MiB)", "Resultado"), models)
+        ("Ejecución", "Codex (E/S)", "MiMo total (E/S)", "Búsqueda (E/S)", "Reintentos", "Memoria comprometida (MiB)", "VRAM modelo (MiB)", "Pasó al primer intento", "Resultado"), models)
         + "\n\nContexto en bytes\n" + table(
             ("Ejecución", "Seleccionado", "Preparado para edición", "Repetido"), contexts)
         + ("\n\nCupo de la cuenta Codex al consultar\n" + table(

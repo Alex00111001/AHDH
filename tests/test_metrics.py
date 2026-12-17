@@ -75,6 +75,29 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(metrics["retries"], 0)
         self.assertIn("25/7*", format_metrics([metrics]))
 
+    def test_reports_first_attempt_outcome_and_rejected_proposals(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = Journal(Path(directory))
+            journal.record("retry", "started")
+            journal.record("retry", "baseline", exit_code=1, elapsed_ns=1000)
+            journal.record("retry", "proposal_rejected", attempt=1, reason="empty_patch")
+            journal.record("retry", "attempt_verification", attempt=2, exit_code=0, elapsed_ns=1000)
+            journal.record("retry", "review")
+            current = read_metrics(journal, "retry")
+            journal.record("legacy", "started")
+            journal.record("legacy", "verified", attempts=2, exit_code=0)
+            legacy = read_metrics(journal, "legacy")
+            journal.record("blocked", "planner_blocked")
+            blocked = read_metrics(journal, "blocked")
+
+        self.assertEqual(current["verification"]["baseline_exit_code"], 1)
+        self.assertFalse(current["verification"]["first_attempt_passed"])
+        self.assertEqual(current["verification"]["rejected_proposals"], [{"number": 1, "reason": "empty_patch"}])
+        self.assertEqual(legacy["verification"]["attempts"][0]["number"], 2)
+        self.assertFalse(legacy["verification"]["first_attempt_passed"])
+        self.assertIsNone(blocked["verification"]["first_attempt_passed"])
+        self.assertIn("Pasó al primer intento", format_metrics([current, legacy, blocked]))
+
     def test_records_review_wait_and_time_to_apply_separately(self):
         with tempfile.TemporaryDirectory() as directory:
             journal = Journal(Path(directory))
