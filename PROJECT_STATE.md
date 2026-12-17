@@ -13,7 +13,7 @@ Fase actual: validación tecnológica e implementación por dependencias. La mis
 | AHDH-06 | Benchmarks | Piloto pareado de frío y caliente con 32/32 parches. Batería independiente de ocho tareas, con 5/8 local, 7/8 híbrido y 8/8 cloud en una ejecución por modo. Falta comparar con el flujo convencional equivalente y evaluar la representatividad. |
 | AHDH-07 | Distribución y operación | Paquete Windows con SHA-256, [instalación y actualización](docs/instalacion.md) y [manual de uso](README.md). La prueba de respaldo conservó la cola y la huella del parche. Quedan la evidencia integral de la revisión final y el informe de entrega. |
 
-La Definición de Terminado sigue abierta. La suite actual pasó 62 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
+La Definición de Terminado sigue abierta. La suite actual pasó 63 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
 
 ## Siguiente unidad
 
@@ -420,3 +420,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - El comparador de edición directa conserva línea base, duración y tokens cuando la propuesta se rechaza o no cambia archivos. Se distingue `proposal_failed` de un parche que llegó a pruebas y falló. Una repetición real de Checkout registró la propuesta directa sin cambios con 453 tokens de entrada, 123 de salida y 3,24 s de inferencia; AHDH pasó. Evidencia: `benchmark-flujo-registro-fallos.json`.
 
 - El comparador de selección de contexto exige un corpus limpio y guarda el informe fuera del repositorio. Usa un endpoint local y fija commit y digest del modelo. Una prueba rechazó la ruta de informe interna sin crear archivo. Después completó una pareja de Checkout en `2640a76` con MiMo y conservó el árbol limpio. Evidencia: `benchmark-contexto-repo-modelo-fijados.json`.
+
+- Las métricas compartidas de CLI y GUI muestran si el parche pasó al primer intento. El JSON distingue salida base, intentos verificados y propuestas rechazadas antes de probar. La suite cubre diarios antiguos y bloqueos sin intento evaluable, con 63 pruebas aprobadas. En un ensayo real PricingCase falló en los dos intentos y el informe registró ambos. Evidencia: `validacion-metrica-primer-intento-mimo.json`.
