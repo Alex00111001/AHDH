@@ -12,6 +12,16 @@ import time
 
 from .credentials import CREDENTIAL_MARKERS
 
+CODEX_CONFIG = (
+    "-c", 'forced_login_method="chatgpt"',
+    "-c", 'model_provider="openai"',
+    "-c", "analytics.enabled=false",
+    "-c", 'otel.exporter="none"',
+    "-c", 'otel.metrics_exporter="none"',
+    "-c", 'otel.trace_exporter="none"',
+    "-c", "otel.log_user_prompt=false",
+)
+
 PLAN_SCHEMA = {
     "type": "object",
     "properties": {"instruction": {"type": "string"}},
@@ -58,8 +68,7 @@ def account_status(binary, env, cwd):
         finally:
             messages.put(None)
 
-    with subprocess.Popen([binary, "-c", 'forced_login_method="chatgpt"', "-c", 'model_provider="openai"',
-                           "app-server", "--listen", "stdio://"],
+    with subprocess.Popen([binary, *CODEX_CONFIG, "app-server", "--listen", "stdio://"],
                           cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL, text=True, encoding="utf-8",
                           creationflags=subprocess.CREATE_NO_WINDOW) as server:
@@ -168,7 +177,7 @@ def run_structured(prompt, output_schema):
         final = Path(work) / "result.json"
         schema.write_text(json.dumps(output_schema), encoding="utf-8")
         command = [
-            binary, "-a", "never", "-c", 'forced_login_method="chatgpt"', "-c", 'model_provider="openai"',
+            binary, "-a", "never", *CODEX_CONFIG,
             "-c", 'web_search="disabled"', "-c", 'model_reasoning_effort="low"',
             "--disable", "shell_tool", "--disable", "unified_exec", "--disable", "view_image",
             "--disable", "apps", "--disable", "hooks", "--disable", "multi_agent",
