@@ -19,6 +19,30 @@ from .metrics import format_metrics, read_metrics
 from .review import apply_review, load_review, read_patch
 
 
+def format_dependencies(files, verification):
+    edges = list(dict.fromkeys(
+        (reason.removeprefix("import:"), dependency)
+        for dependency, metadata in files.items()
+        for reason in metadata.get("reasons", ())
+        if reason.startswith("import:")
+    ))
+    lines = ["Importaciones que aportaron contexto"]
+    lines.extend([f"{source} → {dependency}" for source, dependency in edges]
+                 or ["No se registraron importaciones entre los archivos seleccionados."])
+    if verification:
+        consumers = verification.get("consumers", [])
+        if consumers:
+            lines.extend(["", "Archivos dependientes detectados", *consumers])
+        lines.extend(["", "Perfiles de verificación seleccionados"])
+        lines.extend(f"{name} · {', '.join(paths)}" for name, paths in verification["profiles"].items())
+        if verification["default_included"]:
+            lines.append("Controles predeterminados")
+        unindexed = verification.get("unindexed_editable", [])
+        if unindexed:
+            lines.extend(["", "Archivos editables sin indexar", *unindexed])
+    return "\n".join(lines)
+
+
 def launch(journal):
     projects = Projects(journal)
     root = tk.Tk()
@@ -58,6 +82,7 @@ def launch(journal):
 
     events_view = tab("Ejecución")
     context_view = tab("Contexto")
+    dependencies_view = tab("Dependencias")
     plan_view = tab("Plan")
     checks_view = tab("Verificación")
     patch_view = tab("Cambios para revisar")
@@ -138,6 +163,7 @@ def launch(journal):
         if python_zip:
             details.insert(0, f"Dependencia Python: {python_zip['path']}\nSHA-256: {python_zip['sha256']}")
         selection = queued.get("verification")
+        fill(dependencies_view, format_dependencies(context.get("files", {}), selection) if context else "")
         if selection:
             names = list(selection["profiles"])
             if selection["default_included"]:
@@ -253,7 +279,7 @@ def launch(journal):
         processing = True
         stop_processing.clear()
         set_busy(True)
-        for view in (events_view, patch_view, context_view, plan_view, checks_view, metrics_view):
+        for view in (events_view, patch_view, context_view, dependencies_view, plan_view, checks_view, metrics_view):
             fill(view, "")
         status.set(f"En cola · {run}" if run else "Procesando cola…")
 
@@ -367,6 +393,7 @@ def launch(journal):
             status.set(str(error))
             return None
         fill(context_view, json.dumps(preview, indent=2, ensure_ascii=False))
+        fill(dependencies_view, format_dependencies(preview["context"], preview["verification"]))
         tabs.select(context_view.master)
         status.set("Vista previa · vuelve a Nueva tarea para encolar.")
         return preview
