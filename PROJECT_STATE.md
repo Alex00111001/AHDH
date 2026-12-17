@@ -446,3 +446,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - El gráfico de arquitectura quedó versionado en `docs/arquitectura.md`. El diagrama conecta las dos interfaces, la cola común, la selección de contexto, los modos de edición, el comando `check`, la verificación y la aprobación.
 
 - La suite ya ejecuta `check` como proceso CLI en un repositorio sintético. Cubre éxito y fallo, comprueba los códigos de salida, cero llamadas a ambos modelos, ausencia de parche y repositorio limpio. Pasaron 66 pruebas en Windows.
+
+- Paquete Windows `35a83ac6675a` construido y reproducido con el mismo SHA-256. Desde una extracción limpia, `ahdh.cmd check --help` funcionó y la suite de 66 pruebas pasó, incluida la verificación sin inferencia. Evidencia: `validacion-paquete-ci-35a83ac.json`.
