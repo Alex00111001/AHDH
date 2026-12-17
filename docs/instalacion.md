@@ -45,6 +45,14 @@ py -3.12 -m benchmarks.validate_windows_recovery 'C:\Apps\AHDH' 'C:\Datos\AHDH-e
 
 La prueba necesita Ollama y MiMo disponibles localmente. Abre un servicio de prueba en un puerto local y crea repositorios sintéticos. La ejecución comprueba cancelación desde CLI y GUI, terminación del supervisor, cierre de procesos descendientes y recuperación hasta obtener un parche verificado. Cierra el resto de ejecuciones de AHDH antes de iniciarla, ya que el turno de ejecución se comparte en Windows.
 
+Para repetir la prueba con un verificador Python aislado en AppContainer, ejecuta desde la copia Git:
+
+```powershell
+py -3.12 -m benchmarks.validate_windows_isolated_recovery 'C:\Datos\AHDH-evidencias\caida-appcontainer.json'
+```
+
+Usa un nombre de informe nuevo en una carpeta existente. La prueba necesita MiMo disponible en Ollama. Detiene el supervisor de la tarea de evaluación, comprueba el cierre del verificador y su hijo, recupera el parche hasta revisión y comprueba la limpieza del repositorio y el perfil temporal.
+
 ## Revertir manualmente un parche aplicado
 
 Este procedimiento se verificó para un parche aplicado al directorio de trabajo, con HEAD todavía en la revisión aprobada y sin cambios posteriores en las rutas del parche. Obtén la revisión y el SHA-256 de `ahdh show ID` y asigna a `$parche` la ruta absoluta de `artifacts\ID.patch` en el directorio de estado.
