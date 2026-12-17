@@ -124,15 +124,19 @@ def included_usage(quotas):
                 not isinstance(extra_credits, dict) or extra_credits.get("hasCredits") is not False):
             raise PlannerUnavailable("No se pudo confirmar una sesión sin saldo de créditos de pago.")
     windows = {}
+    if bucket.get("rateLimitReachedType"):
+        raise PlannerUnavailable("Codex indicó que hay un límite de uso activo.")
     for key in ("primary", "secondary"):
         rate = bucket.get(key)
         if rate is not None:
             used = rate.get("usedPercent") if isinstance(rate, dict) else None
-            if type(used) not in (int, float) or not 0 <= used < 100:
-                raise PlannerUnavailable("El cupo incluido de Codex está agotado o no se pudo comprobar.")
+            if type(used) not in (int, float) or not 0 <= used <= 100:
+                raise PlannerUnavailable("No se pudo comprobar el cupo incluido de Codex.")
+            if used == 100:
+                raise PlannerUnavailable("El cupo incluido de Codex está agotado.")
             windows[key] = used
-    if not windows or bucket.get("rateLimitReachedType"):
-        raise PlannerUnavailable("El cupo incluido de Codex está agotado o no se pudo comprobar.")
+    if not windows:
+        raise PlannerUnavailable("No se pudo comprobar el cupo incluido de Codex.")
     return {"authentication": "chatgpt", "plan_type": "plus", "paid_credits": False, "used_percent": windows}
 
 

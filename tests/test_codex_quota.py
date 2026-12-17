@@ -31,6 +31,14 @@ class CodexQuotaTests(unittest.TestCase):
                     "additional": {"credits": credits},
                 }})
 
+    def test_distinguishes_exhausted_allowance_from_unknown_allowance(self):
+        for value, expected in ((100, "está agotado"), (None, "No se pudo comprobar"),
+                                (101, "No se pudo comprobar")):
+            with self.subTest(value=value), self.assertRaisesRegex(PlannerUnavailable, expected):
+                included_usage({"rateLimits": {**self.bucket, "primary": {"usedPercent": value}}})
+        with self.assertRaisesRegex(PlannerUnavailable, "límite de uso activo"):
+            included_usage({"rateLimits": {**self.bucket, "rateLimitReachedType": "limit"}})
+
     def test_quota_block_prevents_inference_subprocess(self):
         with (patch("ahdh.codex_planner.executable", return_value="codex.exe"),
               patch("ahdh.codex_planner.account_status", side_effect=PlannerUnavailable("Unavailable")),
