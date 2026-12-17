@@ -69,6 +69,30 @@ class ProjectsTests(unittest.TestCase):
             with self.subTest(limit=limit), self.assertRaisesRegex(ValueError, "entre 1 y 2"):
                 self.task(max_attempts=limit)
 
+    def test_preview_pins_context_order_before_inference(self):
+        from ahdh.core import execute
+        from ahdh.lifecycle import prepare, preview_task
+
+        repo = self.root / "repo"
+        (repo / "rate.py").write_text("RATE = 5\n", encoding="utf-8")
+        (repo / "contract.md").write_text("Keep the rate contract.\n", encoding="utf-8")
+        git(repo, "add", ".")
+        git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "Rules")
+        journal = Journal(self.root / "state")
+        self.registry.save(self.profile, self.root)
+        task = self.task(files=["rate.py"], read_only=["contract.md"])
+        preview = preview_task(task, journal)
+        submitted = prepare(task, journal, expected_preview=preview["sha256"])
+        queued = journal.events(submitted)[0]
+        self.assertEqual(preview["context_order"], ["rate.py", "contract.md"])
+        self.assertEqual(queued["context_order"], preview["context_order"])
+
+        run, status = execute(task, journal, expected_context=queued["context_sha256"],
+                              expected_order=queued["context_order"][::-1])
+        self.assertEqual(status, "failed")
+        self.assertIn("orden del contexto", journal.events(run)[-1]["error"])
+        self.assertFalse(any(e["event"] == "editing" for e in journal.events(run)))
+
     def test_cloud_requires_consent_and_task_cannot_override_profile(self):
         with self.assertRaisesRegex(ValueError, "allow_cloud"):
             self.registry.save({**self.profile, "planner": "codex-plus"}, self.root)

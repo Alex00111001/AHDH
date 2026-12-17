@@ -362,7 +362,7 @@ def structural_context_digest(editable, metadata, omitted):
 
 
 def execute(task, journal, notify=lambda event: None, *, run=None, revision=None, scratch=None,
-            previous=(), expected_context=None, authorize_cloud=lambda: None):
+            previous=(), expected_context=None, expected_order=None, authorize_cloud=lambda: None):
     managed = run is not None
     run = run or uuid.uuid4().hex
 
@@ -385,6 +385,8 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
         if expected_context is not None and expected_context != structural_context_digest(
                 context.editable, context.metadata, context.omitted):
             raise ValueError("El contexto estructural cambió desde la vista previa. Genera una nueva tarea.")
+        if expected_order is not None and list(context.files) != expected_order:
+            raise ValueError("El orden del contexto cambió desde la vista previa. Genera una nueva tarea.")
         if task.semantic_scope:
             from .semantic import augment_context, semantic_search
 

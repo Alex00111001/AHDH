@@ -86,7 +86,8 @@ def resolve_preview(task, journal, revision):
         "repo": str(task.repo), "revision": revision, "objective": task.objective,
         "editor": task.editor, "routing": routing, "max_attempts": task.max_attempts,
         "model": task.model if task.editor == "ollama" else "codex-plus",
-        "editable": list(context.editable), "context": context.metadata, "omitted": context.omitted,
+        "editable": list(context.editable), "context": context.metadata, "context_order": list(context.files),
+        "omitted": context.omitted,
         "semantic_scope": task.semantic_scope, "verification": verification,
         "verify": [task.verify, *task.verify_additional],
         "verification_isolation": task.verification_isolation,
@@ -119,9 +120,10 @@ def prepare(task, journal, previous=None, *, expected_revision=None, expected_pr
         raise ValueError(f"La revisión Git no coincide con la vista previa; HEAD está en {revision}.")
     if previous and revision != previous["revision"]:
         raise ValueError("La revisión Git cambió. Crea una tarea nueva para el HEAD actual.")
-    expected_context = None
+    expected_context = expected_order = None
     if previous:
         expected_context = previous.get("context_sha256")
+        expected_order = previous.get("context_order")
         routing = previous.get("routing")
         verification = previous.get("verification")
     elif expected_preview is not None:
@@ -130,12 +132,13 @@ def prepare(task, journal, previous=None, *, expected_revision=None, expected_pr
             raise ValueError("La tarea ya no coincide con la vista previa. Genera una nueva.")
         routing, verification = preview["routing"], preview["verification"]
         expected_context = structural_context_digest(preview["editable"], preview["context"], preview["omitted"])
+        expected_order = preview["context_order"]
     else:
         task, verification = resolve_verification(task, journal, revision)
         task, routing = choose_route(task, journal, revision)
     run = uuid.uuid4().hex
     journal.record(run, "queued", task=snapshot(task), revision=revision, routing=routing, verification=verification,
-                   preview_sha256=expected_preview, context_sha256=expected_context,
+                   preview_sha256=expected_preview, context_sha256=expected_context, context_order=expected_order,
                    recovered_from=previous["run"] if previous else None)
     return run
 
@@ -284,7 +287,8 @@ def recover(journal, run):
         params["repo"] = repo
         return prepare(Task(**params), journal, previous={"run": run, "revision": original["revision"],
                                                                "routing": original.get("routing"), "verification": original.get("verification"),
-                                                               "context_sha256": original.get("context_sha256")})
+                                                               "context_sha256": original.get("context_sha256"),
+                                                               "context_order": original.get("context_order")})
 
 
 def finish_run(journal, run, status, details):
@@ -403,5 +407,5 @@ def execute_queued(journal, run):
     parent = journal.events(original["recovered_from"]) if original["recovered_from"] else []
     return execute(task, journal, run=run, revision=original["revision"],
                    scratch=scratch_path(journal, run), previous=parent, expected_context=original.get("context_sha256"),
-                   authorize_cloud=authorize_cloud)
+                   expected_order=original.get("context_order"), authorize_cloud=authorize_cloud)
 
