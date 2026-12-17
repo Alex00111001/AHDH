@@ -413,13 +413,19 @@ def select_context(repo, revision, explicit, symbols, objective, database=None, 
 
     objective_names = set(SIMPLE_NAME.findall(objective))
 
+    # A path cited in the task may supply a contract without widening the edit scope.
+    cited_paths = set(re.findall(r"(?<![\w./-])[\w./-]+\.(?:md|rst)(?![\w/-]|\.[\w])",
+                                 objective, flags=re.IGNORECASE))
+    cited_documents = cited_paths.intersection(tracked).difference(roots)
+    for name in cited_documents:
+        reasons[name] = ["objective_document"]
     pending = deque(roots)
+    documentation = deque(sorted(cited_documents))
+    visited = set(pending)
 
-    visited = set(roots)
+    while pending or documentation:
 
-    while pending:
-
-        name = pending.popleft()
+        name = pending.popleft() if pending else documentation.popleft()
 
         oid, size = tracked[name]
 
@@ -494,7 +500,9 @@ def select_context(repo, revision, explicit, symbols, objective, database=None, 
             files[name] = data.decode("utf-8")
 
         except ValueError:
-
+            if name in cited_documents:
+                omitted[name] = "not_utf8_text"
+                continue
             raise ValueError(f"Archivo explícito fuera del contexto de texto UTF-8: {name}") from None
 
         metadata[name] = {"sha256": digest(data), "bytes": len(data),

@@ -34,6 +34,31 @@ class ContextIndexTests(unittest.TestCase):
     def select(self, revision, symbol="shipping"):
         return select_context(self.repo, revision, (), (symbol,), "Change", self.db)
 
+    def test_versioned_document_cited_in_objective_is_read_only_and_deduplicated(self):
+        docs = self.repo / "docs"
+        docs.mkdir()
+        (docs / "ADR-001.md").write_bytes(b"Preserve the threshold.")
+        (docs / "unrelated.md").write_bytes(b"Not cited.")
+        revision = self.commit()
+        context = select_context(self.repo, revision, (), ("shipping",),
+                                 "Follow `docs/ADR-001.md` and recheck docs/ADR-001.md.", self.db)
+        name = "docs/ADR-001.md"
+        self.assertEqual(context.files[name], "Preserve the threshold.")
+        self.assertEqual(context.metadata[name]["reasons"], ["objective_document"])
+        self.assertEqual(context.editable, ("shop/shipping.py",))
+        self.assertNotIn("docs/unrelated.md", context.files)
+
+    def test_cited_document_does_not_displace_a_code_dependency(self):
+        source = self.repo / "shop/shipping.py"
+        source.write_bytes(source.read_bytes() + b"#" * 11_800 + b"\n")
+        fee = self.repo / "shop/fee.py"
+        fee.write_bytes(fee.read_bytes() + b"#" * 3_900 + b"\n")
+        (self.repo / "contract.md").write_bytes(b"Contract\n" * 150)
+        revision = self.commit()
+        context = select_context(self.repo, revision, (), ("shipping",), "Follow contract.md.", self.db)
+        self.assertIn("shop/fee.py", context.files)
+        self.assertEqual(context.omitted["contract.md"], "budget")
+
     def test_committed_key_paths_are_excluded_from_context(self):
         private_paths = (".env", "id_ed25519", "backup-id_ecdsa_sk.old", "deploy.ppk",
                          "Signing.JKS", "archive.keystore/example.py")

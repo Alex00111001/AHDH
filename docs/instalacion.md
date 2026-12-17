@@ -54,7 +54,16 @@ py -3.12 -m ahdh --state-dir 'C:\Datos\AHDH-ci' check tarea.json --expect-revisi
 
 `check` selecciona los controles por los mismos perfiles y reglas que el flujo de edición. Ejecuta las pruebas en una copia del commit con el aislamiento configurado. Registra el resultado en el diario y devuelve 0 si los controles pasan, 1 si fallan y 2 ante un error de entrada como una revisión distinta. El comando ejecuta únicamente su comprobación, usa cero llamadas a MiMo o Codex y no genera parches. Las ediciones pendientes siguen en cola. La plataforma de CI debe preparar el manifiesto con sus rutas afectadas.
 
+Para reproducir el ensayo con el ZIP extraído, ejecuta desde una copia Git del producto con Python 3.12, Git y Node disponibles.
+
+```powershell
+py -3.12 -m benchmarks.validate_packaged_ci 'C:\Apps\AHDH' 'C:\Evaluacion\ahdh-evaluation-2640a76.bundle' 'C:\Evaluacion\resultado-ci.json'
+```
+
+El ensayo restaura el bundle en una carpeta temporal. Comprueba los códigos 1 en la revisión original, 2 al exigir una revisión anterior y 0 tras aplicar una corrección sintética en el clon. El JSON conserva las métricas de los dos controles ejecutados.
+
 ## Comprobar un respaldo
+
 
 Cierra AHDH y asegúrate de que la cola ha terminado o se ha cancelado antes de copiar la carpeta de estado. Copia la carpeta completa, incluidos `history.sqlite` y `artifacts`, en una ruta nueva. Los repositorios de los proyectos se respaldan por separado y las revisiones registradas siguen apuntando a sus rutas originales.
 

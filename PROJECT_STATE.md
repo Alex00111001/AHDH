@@ -21,6 +21,10 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. El
 
 ## Checkpoints
 
+El motor incorpora referencias Markdown y reStructuredText citadas por ruta en el objetivo. Usa la revisión Git de la tarea, conserva el presupuesto y mantiene los documentos de solo lectura. Pasaron las 14 pruebas del índice de contexto. La CLI y la ventana Tk mostraron la misma referencia de solo lectura, alcance editable y huella de vista previa. Evidencia: `validacion-adr-cli-gui.json`. Las referencias automáticas usan el espacio sobrante tras incluir las dependencias de código. La regresión verifica que un contrato grande quede fuera cuando falta espacio y que la dependencia se conserve.
+
+El paquete `d815f8523b76` se reconstruyó con la misma huella y se ejecutó desde una extracción limpia. Con el corpus independiente restaurado desde `ahdh-evaluation-2640a76.bundle`, `check` devolvió 1 para la base TypeScript, 2 al exigir un commit anterior y 0 para el commit corregido. No hubo inferencia ni artefactos de parche. Evidencia: `validacion-ci-paquete-d815f85.json`.
+
 Revisión real con Astra Plus de GeneratedTestsCase. Los dos flujos produjeron el mismo diff. Tras verificarlo de nuevo en un clon, se registró una llamada de 7,669 s, con 16 883 tokens de entrada y 73 de salida, sin créditos de pago habilitados. La segunda consulta reutilizó la revisión. Evidencia: `validacion-metricas-revision-real.json`.
 
 La revisión con IA expone tiempo activo, tokens y llamadas completadas en las métricas de CLI y GUI. La prueba de regresión confirma que abrir el informe guardado no duplica el consumo. CLI evaluada en texto y JSON con datos sintéticos. Suite Windows: 75 pruebas. Una regresión adicional confirma que el revisor bloquea antes de iniciar Codex si el diff incluye una credencial reconocida incluso en una línea eliminada. Pasaron las dos pruebas específicas de revisión con IA.
