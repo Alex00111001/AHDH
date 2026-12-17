@@ -13,7 +13,7 @@ Fase actual: validación tecnológica e implementación por dependencias. La mis
 | AHDH-06 | Benchmarks | Piloto pareado de frío y caliente con 32/32 parches. Batería independiente de ocho tareas, con 5/8 local, 7/8 híbrido y 8/8 cloud en una ejecución por modo. Falta comparar con el flujo convencional equivalente y evaluar la representatividad. |
 | AHDH-07 | Distribución y operación | Paquete Windows con SHA-256, [instalación y actualización](docs/instalacion.md) y [manual de uso](README.md). La prueba de respaldo conservó la cola y la huella del parche. Quedan la evidencia integral de la revisión final y el informe de entrega. |
 
-La Definición de Terminado sigue abierta. La suite actual pasó 57 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
+La Definición de Terminado sigue abierta. La suite actual pasó 58 pruebas en Windows. Las pruebas automatizadas cubren principalmente contexto, perfiles, enrutamiento, métricas y reintentos. La evidencia de inferencia real y recuperación se conserva en los puntos de control siguientes.
 
 ## Siguiente unidad
 
@@ -398,3 +398,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - Paquete Windows `f73643410353` construido y reconstruido con SHA-256 idéntico. Arrancó desde una extracción limpia y pasaron 57 pruebas. El bundle independiente `ahdh-evaluation-2640a76.bundle` se verificó y restauró en un clon. Desde el paquete y sobre el clon restaurado, MiMo resolvió TypeScriptRateCase en una llamada con la vista previa fijada, verificación satisfactoria y Git limpio. Evidencia: `validacion-paquete-bundle-f736434.json`.
 
 - Con la autorización de añadir otro modelo local, se descargó `qwen3-embedding:0.6b` (639 MB) de Ollama. El ensayo local indexó 737 archivos Django `f38c858` en 45,53 s. Las seis consultas con índice en memoria tardaron 0,369 s en total y acertaron 4/6 entre los tres primeros. Las referencias previas sobre las mismas consultas fueron MiMo 5/6 en 20,02 s y Qwen 3.5 4B 3/6 en 14,06 s. No se modificó el buscador predeterminado. Evidencia: `benchmark-django-embeddings-qwen3-06b.json`.
+
+- El comparador de embeddings acepta una caché SQLite opcional por huella del modelo y entrada. En procesos independientes, la preparación de 737 documentos tardó 16,93 s con archivo nuevo y 2,10 s con 737 vectores reutilizados y orden idéntico. En un clon con una descripción cambiada recalculó un vector y reutilizó 736 en 2,18 s. Pasaron 58 pruebas. Evidencias: `benchmark-embeddings-indice-nuevo.json`, `benchmark-embeddings-indice-reutilizado.json`, `benchmark-embeddings-indice-incremental.json`. La caché está en el comparador experimental.

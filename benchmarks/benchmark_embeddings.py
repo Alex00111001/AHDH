@@ -1,19 +1,22 @@
 """Measure local embedding retrieval against the fixed Django reference cases."""
 
 import argparse
+from contextlib import closing, nullcontext
 import json
 from math import isfinite, sqrt
 from pathlib import Path
+import sqlite3
 from time import perf_counter
 
 from ahdh.context_index import metadata_for
 from ahdh.core import Ollama, local_endpoint
-from ahdh.repository import git
+from ahdh.repository import digest, git
 from ahdh.scheduler import execution_slot
 from ahdh.semantic import search_entries
 from benchmarks.benchmark_semantico import CASES
 
 BATCH_SIZE = 6
+CACHE_VERSION = 1
 
 
 def unit_vector(values):
@@ -41,7 +44,42 @@ def rank(query, indexed):
     return [path for path, _ in sorted(indexed, key=score)[:3]]
 
 
-def measure(repo, revision, client):
+def document_vectors(client, documents, model_digest, cache):
+    connection = closing(sqlite3.connect(cache)) if cache is not None else nullcontext()
+    indexed = []
+    reused = 0
+    with connection as db:
+        if db is not None:
+            db.execute("CREATE TABLE IF NOT EXISTS embeddings ("
+                       "version INTEGER, model TEXT, input TEXT, vector TEXT NOT NULL, "
+                       "PRIMARY KEY (version, model, input))")
+        for offset in range(0, len(documents), BATCH_SIZE):
+            batch = documents[offset:offset + BATCH_SIZE]
+            vectors = {}
+            missing = {}
+            for _, text in batch:
+                key = digest(text.encode("utf-8"))
+                if db is not None:
+                    row = db.execute("SELECT vector FROM embeddings WHERE version=? AND model=? AND input=?",
+                                     (CACHE_VERSION, model_digest, key)).fetchone()
+                    if row is not None:
+                        vectors[text] = json.loads(row[0])
+                        reused += 1
+                        continue
+                missing[text] = key
+            if missing:
+                generated = embed(client, list(missing))
+                vectors.update(zip(missing, generated, strict=True))
+                if db is not None:
+                    with db:
+                        db.executemany("INSERT OR REPLACE INTO embeddings VALUES (?, ?, ?, ?)",
+                                       ((CACHE_VERSION, model_digest, key, json.dumps(vectors[text]))
+                                        for text, key in missing.items()))
+            indexed.extend((path, vectors[text]) for path, text in batch)
+    return indexed, reused
+
+
+def measure(repo, revision, client, cache=None):
     model = client.local_model(timeout=5)
     capabilities = client.request("/api/show", {"model": client.model}, timeout=5).get("capabilities")
     if isinstance(capabilities, list) and "embedding" not in capabilities:
@@ -52,11 +90,10 @@ def measure(repo, revision, client):
     documents = [(path, "\n".join((path, entry["description"], " ".join(entry["symbols"]),
                                     entry["definition_docs"])))
                  for path, oid, _ in entries if (entry := records[oid]) is not None]
-    indexed = []
-    for offset in range(0, len(documents), BATCH_SIZE):
-        batch = documents[offset:offset + BATCH_SIZE]
-        vectors = embed(client, [text for _, text in batch])
-        indexed.extend((path, vector) for (path, _), vector in zip(batch, vectors, strict=True))
+    model_digest = model.get("digest")
+    if cache is not None and not model_digest:
+        raise ValueError("A model digest is required for the embedding cache")
+    indexed, reused = document_vectors(client, documents, model_digest, cache)
     index_seconds = perf_counter() - begin
     cases = []
     for query, expected in CASES:
@@ -68,6 +105,7 @@ def measure(repo, revision, client):
                       "hit_at_3": expected in paths, "query_seconds": perf_counter() - started})
     return {"revision": revision, "model": client.model, "model_digest": model.get("digest"),
             "indexed_files": len(indexed), "index_seconds": index_seconds,
+            "cache_hits": reused, "embedded_files": len(indexed) - reused,
             "hits_at_3": sum(case["hit_at_3"] for case in cases), "cases": cases}
 
 
@@ -77,18 +115,24 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--endpoint", default="http://127.0.0.1:11434")
     parser.add_argument("--model", default="qwen3-embedding:0.6b")
+    parser.add_argument("--cache", type=Path, help="Reuse document vectors in this SQLite file")
     args = parser.parse_args()
     if args.output.exists() or not args.output.parent.is_dir():
         parser.error("Choose a new report path inside an existing directory")
     repo = args.repo.resolve(strict=True)
+    if args.cache is not None:
+        cache_path = args.cache.resolve()
+        if (cache_path == args.output.resolve() or cache_path.is_relative_to(repo)
+                or not cache_path.parent.is_dir()):
+            parser.error("Choose a cache path outside the corpus and separate from the report")
     revision = git(repo, "rev-parse", "HEAD").stdout.decode().strip()
     try:
         client = Ollama(local_endpoint(args.endpoint), args.model)
         with execution_slot() as acquired:
             if not acquired:
                 parser.error("AHDH is already running a task")
-            report = measure(repo, revision, client)
-    except (OSError, ValueError, KeyError, TypeError) as error:
+            report = measure(repo, revision, client, args.cache)
+    except (OSError, ValueError, KeyError, TypeError, sqlite3.Error) as error:
         parser.error(str(error))
     with args.output.open("x", encoding="utf-8") as file:
         json.dump(report, file, ensure_ascii=False, indent=2)

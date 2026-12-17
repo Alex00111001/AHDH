@@ -2,6 +2,7 @@ from pathlib import Path
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from ahdh.context import select_context
 from ahdh.repository import git
@@ -77,6 +78,25 @@ class ContextIndexTests(unittest.TestCase):
                                   "Compare against LIMIT.", self.db)
         self.assertEqual(list(selected.files), ["shop/shipping.py", "shop/fee.py", "shop/alternate.py"])
         self.assertEqual(selected.editable, ("shop/shipping.py",))
+
+    def test_embedding_cache_reuses_only_exact_input_and_model(self):
+        from benchmarks.benchmark_embeddings import document_vectors
+
+        cache = self.db.with_name("embeddings.sqlite")
+        original = [("a.py", "a"), ("b.py", "b")]
+        changed = [("a.py", "a"), ("b.py", "updated")]
+        with patch("benchmarks.benchmark_embeddings.embed", side_effect=lambda _, texts: [(1.0,)] * len(texts)) as embed:
+            _, reused = document_vectors(None, original, "model-a", cache)
+            self.assertEqual(reused, 0)
+            embed.assert_called_once_with(None, ["a", "b"])
+            embed.reset_mock()
+            _, reused = document_vectors(None, changed, "model-a", cache)
+            self.assertEqual(reused, 1)
+            embed.assert_called_once_with(None, ["updated"])
+            embed.reset_mock()
+            _, reused = document_vectors(None, changed, "model-b", cache)
+            self.assertEqual(reused, 0)
+            embed.assert_called_once_with(None, ["a", "updated"])
 
     def test_reads_only_new_blobs_and_preserves_relative_imports(self):
         cold = self.select(self.base)
