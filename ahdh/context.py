@@ -410,6 +410,8 @@ def select_context(repo, revision, explicit, symbols, objective, database=None, 
 
     budget = CONTEXT_BYTES
 
+    objective_names = set(SIMPLE_NAME.findall(objective))
+
     pending = deque(roots)
 
     visited = set(roots)
@@ -466,7 +468,7 @@ def select_context(repo, revision, explicit, symbols, objective, database=None, 
 
                     imported_names[target].update(names)
 
-        for target in sorted(targets):
+        for target in sorted(targets, key=lambda path: (objective_names.isdisjoint(imported_names[path]), path)):
 
             reasons.setdefault(target, []).append(f"import:{name}")
 

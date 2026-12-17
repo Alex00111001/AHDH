@@ -68,6 +68,16 @@ class ContextIndexTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "No se encontraron símbolos"):
             select_context(self.repo, self.base, (), (), "Update missing.module.shipping.", self.db)
 
+    def test_objective_named_import_precedes_other_dependencies(self):
+        (self.repo / "shop/alternate.py").write_bytes(b"OTHER = 33\n")
+        (self.repo / "shop/shipping.py").write_bytes(
+            b"from .alternate import OTHER\nfrom .fee import LIMIT\ndef shipping(cents):\n    return cents >= LIMIT\n")
+        revision = self.commit()
+        selected = select_context(self.repo, revision, ("shop/shipping.py",), (),
+                                  "Compare against LIMIT.", self.db)
+        self.assertEqual(list(selected.files), ["shop/shipping.py", "shop/fee.py", "shop/alternate.py"])
+        self.assertEqual(selected.editable, ("shop/shipping.py",))
+
     def test_reads_only_new_blobs_and_preserves_relative_imports(self):
         cold = self.select(self.base)
         self.assertEqual(list(cold.files), ["shop/shipping.py", "shop/fee.py"])
