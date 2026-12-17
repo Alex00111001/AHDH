@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 
 from ahdh.context import select_context
-from ahdh.core import Ollama, apply_proposal, verify
+from ahdh.core import Ollama, apply_proposal, local_endpoint, verify
 from ahdh.repository import git
 
 
@@ -62,9 +62,15 @@ def main():
     args = parser.parse_args()
     if args.pairs < 1:
         parser.error("--pairs must be positive")
-    if args.output.exists() or not args.output.parent.is_dir():
-        parser.error("Choose a new report path inside an existing directory")
     repo = args.repo.resolve(strict=True)
+    if args.output.exists() or not args.output.parent.is_dir() or args.output.resolve().is_relative_to(repo):
+        parser.error("Choose a new report path outside the evaluation repository")
+    if git(repo, "status", "--porcelain").stdout:
+        parser.error("The evaluation repository must be clean")
+    try:
+        endpoint = local_endpoint(args.endpoint)
+    except ValueError as error:
+        parser.error(str(error))
     revision = git(repo, "rev-parse", "HEAD").stdout.decode().strip()
     cases = json.loads(git(repo, "show", f"{revision}:cases.json").stdout.decode("utf-8-sig"))
     case = next((case for case in cases if case["case"] == args.case), None)
@@ -73,7 +79,7 @@ def main():
     paths = dict.fromkeys([*case["files"], *args.read])
     manual = {path: git(repo, "show", f"{revision}:{path}").stdout.decode("utf-8") for path in paths}
     automatic = select_context(repo, revision, tuple(case["files"]), (), case["objective"]).files
-    client = Ollama(args.endpoint, args.model)
+    client = Ollama(endpoint, args.model)
     model = client.local_model()
     client.request("/api/generate", {
         "model": args.model, "prompt": "Ready", "stream": False, "think": False,
@@ -97,8 +103,13 @@ def main():
                 results[name] = {"error": str(error)}
             print(f"Pair {index + 1}: {name} completed", flush=True)
         pairs.append({"order": [name for name, _, _ in order], "results": results})
+    if git(repo, "status", "--porcelain").stdout or git(repo, "rev-parse", "HEAD").stdout.decode().strip() != revision:
+        raise RuntimeError("The evaluation repository changed")
+    if client.local_model().get("digest") != model.get("digest"):
+        raise RuntimeError("The model digest changed during the benchmark")
     with args.output.open("x", encoding="utf-8") as file:
-        json.dump({"revision": revision, "case": case["case"],
+        json.dump({"revision": revision, "case": case["case"], "model": args.model,
+                   "model_digest": model.get("digest"),
                    "objectives": {name: variant["objective"] for name, variant, _ in variants},
                    "pairs": pairs}, file, indent=2)
 
