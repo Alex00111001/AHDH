@@ -1,3 +1,5 @@
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -53,6 +55,23 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(git(self.repo, "diff", "--cached", "--name-only").stdout, b"")
         with self.assertRaises(ReviewError):
             apply_review(self.journal, self.run_id, self.fingerprint)
+
+    def test_concurrent_cli_approvals_apply_verified_patch_once(self):
+        command = [sys.executable, "-X", "utf8", "-m", "ahdh", "--state-dir", str(self.journal.root),
+                   "apply", self.run_id, "--approve-sha256", self.fingerprint]
+        with (subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as first,
+              subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as second):
+            first.communicate(timeout=20)
+            second.communicate(timeout=20)
+
+        self.assertEqual(sorted([first.returncode, second.returncode]), [0, 1])
+        events = [row["event"] for row in self.journal.events(self.run_id)]
+        self.assertEqual(events.count("approved"), 1)
+        self.assertEqual(events.count("applied"), 1)
+        self.assertEqual(events.count("apply_rejected"), 1)
+        self.assertEqual(self.target.read_bytes(), b"PRICE = 2\n")
+        self.assertEqual(git(self.repo, "diff", "--cached", "--name-only").stdout, b"")
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD").stdout.decode().strip(), self.revision)
 
     def test_rejects_artifact_altered_after_verification(self):
         self.artifact.write_bytes(self.artifact.read_bytes() + b"\n")
