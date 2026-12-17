@@ -57,6 +57,24 @@ class ProjectsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "allow_cloud_source"):
             self.task(semantic_scope=".")
 
+    def test_cloud_objective_credential_is_rejected_before_preview_and_queue(self):
+        from ahdh.lifecycle import prepare, preview_task
+        from ahdh.scheduler import tasks
+
+        journal = Journal(self.root / "state")
+        token = "ghp_" + "Z" * 36
+        for settings in ({"planner": "codex-plus", "allow_cloud": True},
+                         {"planner": "auto", "allow_cloud": True},
+                         {"editor": "codex-plus", "allow_cloud_source": True}):
+            with self.subTest(settings=settings):
+                self.registry.save({**self.profile, **settings}, self.root, replace=True)
+                task = self.task(objective=f"Update rate with {token}")
+                for submit in (preview_task, prepare):
+                    with self.assertRaisesRegex(ValueError, "posible credencial") as error:
+                        submit(task, journal)
+                    self.assertNotIn(token, str(error.exception))
+                self.assertEqual(tasks(journal), [])
+
     def test_selects_named_verification_and_pins_order(self):
         from ahdh.lifecycle import prepare
 

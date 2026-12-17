@@ -18,7 +18,7 @@ from .appcontainer import remove_profile, verifier_profile_name
 from .codex_planner import PlannerUnavailable
 from .context import select_context
 from .core import Task, execute, structural_context_digest
-from .credentials import redact_credentials, sanitized_output_tail
+from .credentials import CREDENTIAL_MARKERS, redact_credentials, sanitized_output_tail
 from .process_tree import ProcessTree
 from .projects import Projects
 from .repository import digest, git
@@ -95,12 +95,20 @@ def resolve_preview(task, journal, revision):
     return task, preview
 
 
+def validate_objective_for_submission(task):
+    cloud_enabled = task.auto_cloud or "codex-plus" in (task.planner, task.editor)
+    if cloud_enabled and CREDENTIAL_MARKERS.search(task.objective):
+        raise ValueError("El objetivo contiene una posible credencial. Retírala antes de enviar la tarea a Codex.")
+
+
 def preview_task(task, journal):
+    validate_objective_for_submission(task)
     _, preview = resolve_preview(task, journal, revision_at(task.repo))
     return preview
 
 
 def prepare(task, journal, previous=None, *, expected_revision=None, expected_preview=None):
+    validate_objective_for_submission(task)
     revision = revision_at(task.repo)
     if expected_revision is not None and revision != expected_revision:
         raise ValueError(f"La revisión Git no coincide con la vista previa; HEAD está en {revision}.")
