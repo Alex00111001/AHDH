@@ -15,6 +15,8 @@ Desde PowerShell, sustituye las rutas del ejemplo:
 
 La distribución utiliza las dependencias disponibles en el equipo. La aplicación puede registrarse y consultar la cola sin una cuenta de Codex. Usa una ruta de estado corta, como `C:\Datos\AHDH`. En rutas de estado muy anidadas, Git para Windows puede rechazar la copia de trabajo interna con `$GIT_DIR too big` incluso con rutas largas activadas. Consulta el [manual de uso](../README.md) para añadir perfiles, encolar, cancelar, recuperar y revisar parches.
 
+En la ventana de AHDH, abre **Estado** y pulsa **Comprobar entorno** para ver Git, Python y la disponibilidad del modelo local. Puedes elegir un proyecto para consultar su configuración o activar **Consultar ChatGPT Plus** para ver el cupo incluido. La consulta de estado no solicita inferencia.
+
 ## Actualizar y volver a una versión anterior
 
 Detén el procesamiento y cierra las interfaces. Conserva la carpeta de la versión anterior y haz una copia de la carpeta de estado. Extrae la versión nueva en otra carpeta y arráncala con el mismo `--state-dir`. Comprueba `queue` y `projects`. Si necesitas volver atrás después de que una versión cambie el esquema de estado, conserva la carpeta de estado nueva y restaura la copia previa en otra ruta antes de iniciar la versión anterior. Comprueba las tareas que se hayan ejecutado desde la copia antes de volver a encolarlas.

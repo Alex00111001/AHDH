@@ -9,6 +9,8 @@ import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
+from .core import MODEL
+from .diagnostics import check_environment
 from .projects import Projects
 from .semantic import semantic_search
 from .lifecycle import prepare, recover, request_cancel, wait_cancel
@@ -79,6 +81,7 @@ def launch(journal):
     table.pack(fill="both", expand=True)
     messages = queue.Queue()
     semantic_tab(tabs, projects, messages, journal.root / "context-index.sqlite")
+    diagnostics_tab(tabs, projects, messages)
     reviewed = None
     active = None
     selected = None
@@ -314,7 +317,7 @@ def launch(journal):
                 cancel_button.configure(state="disabled" if caption == "cancel_requested" else "normal")
                 display = "MiMo está corrigiendo el parche…" if caption == "retrying" else caption
                 status.set(f"{display} · {active}")
-            elif kind == "semantic_result":
+            elif kind in ("semantic_result", "diagnostics_result"):
                 button, view, result = value
                 fill(view, result)
                 button.configure(state="normal")
@@ -437,6 +440,53 @@ def project_tab(tabs, projects):
     ttk.Button(bar, text="Guardar perfil", command=save).pack(side="left")
     refresh()
     show(template)
+
+
+def diagnostics_tab(tabs, projects, messages):
+    frame = ttk.Frame(tabs, padding=8)
+    tabs.add(frame, text="Estado")
+    controls = ttk.Frame(frame)
+    controls.pack(fill="x")
+    profile = tk.StringVar()
+    include_codex = tk.BooleanVar()
+    ttk.Label(controls, text="Proyecto").pack(side="left")
+    selector = ttk.Combobox(controls, textvariable=profile, state="readonly", width=22)
+    selector.pack(side="left", padx=8)
+    ttk.Checkbutton(controls, text="Consultar ChatGPT Plus", variable=include_codex).pack(side="left")
+    view = tk.Text(frame, state="disabled", wrap="word")
+    view.pack(fill="both", expand=True, pady=(8, 0))
+
+    def refresh():
+        selector.configure(values=["", *(p["name"] for p in projects.list())])
+
+    def start():
+        settings = projects.get(profile.get()) if profile.get() else {}
+        endpoint = settings.get("endpoint", "http://127.0.0.1:11434")
+        model = settings.get("model", MODEL)
+        mode = "hybrid" if include_codex.get() else "local"
+        button.configure(state="disabled")
+
+        def worker():
+            report = check_environment(endpoint, model, mode)
+            lines = [f"Python {report['python']['version']}",
+                     "Git disponible" if report["git"]["ok"] else "Git no disponible"]
+            ollama = report["ollama"]
+            lines.append(f"Ollama · {model} disponible" if ollama["ok"] else f"Ollama · {ollama['error']}")
+            codex = report.get("codex")
+            if codex:
+                if codex["ok"]:
+                    lines.append("ChatGPT Plus · cupo incluido · créditos de pago desactivados")
+                    lines.extend(f"{label} · {value:g} % usado" for label, value in codex["used_percent"].items())
+                else:
+                    lines.append(f"Codex · {codex['error']}")
+            messages.put(("diagnostics_result", (button, view, "\n".join(lines))))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    selector.configure(postcommand=refresh)
+    button = ttk.Button(controls, text="Comprobar entorno", command=start)
+    button.pack(side="right")
+    refresh()
 
 
 def semantic_tab(tabs, projects, messages, database):

@@ -424,3 +424,5 @@ Continuar con la validación automatizada y cerrar la revisión de seguridad. La
 - Las métricas compartidas de CLI y GUI muestran si el parche pasó al primer intento. El JSON distingue salida base, intentos verificados y propuestas rechazadas antes de probar. La suite cubre diarios antiguos y bloqueos sin intento evaluable, con 63 pruebas aprobadas. En un ensayo real PricingCase falló en los dos intentos y el informe registró ambos. Evidencia: `validacion-metrica-primer-intento-mimo.json`.
 
 - Paquete Windows `f15e1d0a824e` reconstruido con el mismo SHA-256. La extracción limpia pasó 63 pruebas. Un ensayo real de Tk y CLI desde el ZIP conservó referencias al reabrir el perfil, verificó el parche al primer intento y mostró la misma métrica en ambas interfaces. Evidencia: `validacion-metrica-primer-intento-paquete-f15e1d0.json`.
+
+- La GUI añadió la pestaña Estado con el mismo diagnóstico que la CLI. Un ensayo Tk comprobó el modelo local y Git, y después activó la consulta opcional de Plus. La cuenta confirmó cupo incluido y créditos de pago desactivados sin solicitar inferencia. Pasaron 63 pruebas. Evidencia: `validacion-estado-gui-plus.json` y su script.
