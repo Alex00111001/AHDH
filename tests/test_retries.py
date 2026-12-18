@@ -52,6 +52,13 @@ class RetryTests(unittest.TestCase):
             with self.subTest(proposal=proposal):
                 self.check_empty_proposal_retry(proposal)
 
+    def test_invalid_multi_edit_proposal_retries_without_expanding_scope(self):
+        self.check_empty_proposal_retry(
+            [{"path": "rate.py", "content": "RATE = 99\n"},
+             {"path": "reference.py", "content": "UNEXPECTED = 1\n"}],
+            invalid=True,
+        )
+
     def test_syntax_error_retries_from_original_file(self):
         self.check_empty_proposal_retry([{"path": "rate.py", "content": "RATE = }\n"}], syntax_error=True)
 
@@ -92,7 +99,7 @@ class RetryTests(unittest.TestCase):
                 self.assertFalse(read_metrics(journal, reordered)["codex"]["reused_plan"])
                 self.assertEqual(planner.call_count, 2)
 
-    def check_empty_proposal_retry(self, proposal, syntax_error=False):
+    def check_empty_proposal_retry(self, proposal, syntax_error=False, invalid=False):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
             repo = home / "repo"
@@ -131,7 +138,8 @@ class RetryTests(unittest.TestCase):
             for attempt in editor.propose.call_args_list:
                 self.assertEqual(attempt.args[0], "Set RATE to 11")
                 self.assertEqual(attempt.kwargs["planner_instruction"], "Change the constant in rate.py")
-            self.assertIn("expected 11", editor.propose.call_args.kwargs["diagnostic"]["output"])
+            self.assertIn("previous proposal was rejected" if invalid else "expected 11",
+                          editor.propose.call_args.kwargs["diagnostic"]["output"])
             events = [e["event"] for e in journal.events(run)]
             self.assertIn("retry_context_restored" if syntax_error else "proposal_rejected", events)
             self.assertEqual(prompt_files[1]["rate.py"], "RATE = 10\n")

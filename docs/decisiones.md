@@ -19,6 +19,8 @@
 
 AHDH usa Ollama local y Codex CLI autenticado con Plus. El planificador recibe objetivo y mapa de rutas, y los fragmentos se envían a MiMo. La cuenta y sus límites se verifican antes de planificar. La API facturable queda fuera de las rutas activas. La planificación es opcional, lo que permite comparar su aportación y trabajar durante límites de cuota.
 
+La selección de modelo local se puede fijar por perfil mediante `model`. Sobre el corpus `c1ed1e8`, Qwen 3.5 4B obtuvo 6/8 al primer intento en dos pasadas y resolvió ContractCase y FeatureCase en ambas. MiMo conserva evidencia favorable en RefactorCase. Qwen sigue disponible como alternativa local por perfil. Los dos modelos agotaron el límite en JavaScriptPricingCase. Evidencia: `benchmark-ocho-qwen-56f33f5-c1ed1e8-repeticion.json`.
+
 ## ADR 002 · Persistencia e índice incremental
 
 SQLite permanece como almacenamiento local y Git como identidad inmutable del trabajo. El análisis estructural se almacena por identidad del blob y del analizador. TypeScript también distingue extensiones y registra la huella del compilador. La resolución de rutas e imports relativos seguirá ligada a cada revisión. La caché puede reconstruirse a partir de Git y guardará metadatos de análisis. El cálculo de selección conservará trazabilidad hasta el archivo comprometido.

@@ -310,6 +310,29 @@ class ProjectsTests(unittest.TestCase):
         self.assertEqual(denied["routing"]["reason"], "cloud_not_authorized")
         self.assertEqual(denied["task"]["planner"], "local")
 
+    def test_auto_distinguishes_exhausted_model_proposals_from_environment_failures(self):
+        from ahdh.lifecycle import prepare
+
+        journal = Journal(self.root / "state")
+        self.registry.save({**self.profile, "planner": "auto", "allow_cloud": True}, self.root)
+
+        def queued():
+            run = prepare(self.task(), journal)
+            return run, journal.events(run)[0]["routing"]
+
+        first, _ = queued()
+        journal.record(first, "failed", error="Environment unavailable")
+        local, routing = queued()
+        self.assertEqual(routing["reason"], "no_comparable_local_failure")
+        journal.record(local, "failed", reason="proposal_rejected")
+        hybrid, routing = queued()
+        self.assertEqual(routing["planner"], "codex-plus")
+        self.assertEqual(routing["reason"], "local_proposal_rejected")
+        journal.record(hybrid, "failed", reason="proposal_rejected")
+        _, routing = queued()
+        self.assertEqual(routing["reason"], "hybrid_also_failed")
+        self.assertEqual(routing["planner"], "local")
+
     def test_worker_blocks_queued_and_recovered_cloud_tasks_after_revocation(self):
         from ahdh.lifecycle import prepare, recover, run_job
 

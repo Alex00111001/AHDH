@@ -270,17 +270,23 @@ class Journal:
         return [event for event, _ in self.timed_events(run)]
 
 
+class ProposalRejected(ValueError):
+    """The model returned edits that cannot be accepted."""
+
+
 def apply_proposal(checkout, files, edits):
     if not isinstance(edits, list) or not edits or len(edits) > len(files):
-        raise ValueError("El modelo no devolvió una lista de cambios dentro del alcance.")
+        raise ProposalRejected("El modelo no devolvió una lista de cambios dentro del alcance.")
     replacements = {}
     for edit in edits:
-        name, content = edit["path"], edit["content"]
-        if name not in files or name in replacements or not isinstance(content, str):
-            raise ValueError(f"Propuesta fuera de alcance o duplicada: {name}")
+        if not isinstance(edit, dict):
+            raise ProposalRejected("La propuesta contiene un cambio sin estructura válida.")
+        name, content = edit.get("path"), edit.get("content")
+        if not isinstance(name, str) or name not in files or name in replacements or not isinstance(content, str):
+            raise ProposalRejected("Propuesta fuera de alcance o duplicada.")
         encoded = content.encode()
         if len(encoded) > MAX_FILE_BYTES or b"\0" in encoded:
-            raise ValueError(f"Propuesta binaria o demasiado grande: {name}")
+            raise ProposalRejected(f"Propuesta binaria o demasiado grande: {name}")
         target = checkout / name
         if not target.resolve().is_relative_to(checkout) or target.is_symlink():
             raise ValueError(f"Ruta inesperada en la copia: {name}")
@@ -487,7 +493,20 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
                     event("model_residency", attempt=number, vram_bytes=vram)
                 writable = {name: candidate[name] for name in context.editable}
                 if edits != []:
-                    candidate.update(apply_proposal(attempt_dir, writable, edits))
+                    try:
+                        candidate.update(apply_proposal(attempt_dir, writable, edits))
+                    except ProposalRejected as error:
+                        message = str(error)
+                        event("proposal_rejected", attempt=number, reason="invalid_edits", error=message)
+                        if number == task.max_attempts:
+                            return finish("failed", reason="proposal_rejected", error=message)
+                        diagnostic = {
+                            "exit_code": before,
+                            "output": ("The previous proposal was rejected. Return a JSON edits list with each "
+                                       "changed editable path once and its complete replacement content. "
+                                       "Do not include references or paths outside editable_paths."),
+                        }
+                        continue
                 if sum(len(content.encode("utf-8")) for content in candidate.values()) > CONTEXT_BYTES:
                     raise ValueError("La propuesta supera el presupuesto del contexto de edición.")
                 patch = git(attempt_dir, "diff", "--no-ext-diff", "--no-textconv", "--binary", revision).stdout
@@ -495,7 +514,7 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
                     message = "La propuesta no aporta cambios."
                     event("proposal_rejected", attempt=number, reason="empty_patch", error=message)
                     if number == task.max_attempts:
-                        return finish("failed", error=message)
+                        return finish("failed", reason="proposal_rejected", error=message)
                     diagnostic = {
                         "exit_code": before,
                         "output": ("The proposal left the Git revision unchanged. Produce an actual edit "

@@ -13,11 +13,13 @@ def choose_route(task, journal, revision):
     if task.auto_cloud:
         with closing(sqlite3.connect(journal.database)) as db:
             rows = db.execute(
-                """SELECT submission.run, submission.data, result.event
+                """SELECT submission.run, submission.data,
+                          CASE WHEN result.event = 'failed' THEN 'proposal_rejected' ELSE result.event END
                    FROM events AS submission
                    JOIN events AS result ON result.run = submission.run
                    WHERE submission.event = 'queued'
-                     AND result.event IN ('review', 'verification_failed')
+                     AND (result.event IN ('review', 'verification_failed')
+                          OR (result.event = 'failed' AND json_extract(result.data, '$.reason') = 'proposal_rejected'))
                      AND json_extract(submission.data, '$.revision') = ?
                      AND json_extract(submission.data, '$.task.repo') = ?
                      AND json_extract(submission.data, '$.task.objective') = ?
@@ -41,17 +43,19 @@ def choose_route(task, journal, revision):
                     break
     local = evidence.get("local", {})
     hybrid = evidence.get("codex-plus", {})
+    comparable_failures = {"verification_failed", "proposal_rejected"}
     if not task.auto_cloud:
         reason = "cloud_not_authorized"
     elif local.get("result") == "review":
         reason = "local_verified"
-    elif local.get("result") != "verification_failed":
+    elif local.get("result") not in comparable_failures:
         reason = "no_comparable_local_failure"
-    elif hybrid.get("result") == "verification_failed":
+    elif hybrid.get("result") in comparable_failures:
         reason = "hybrid_also_failed"
     else:
-        reason = "local_verification_failed"
-    planner = "codex-plus" if reason == "local_verification_failed" else "local"
+        reason = ("local_verification_failed" if local["result"] == "verification_failed"
+                  else "local_proposal_rejected")
+    planner = "codex-plus" if reason in {"local_verification_failed", "local_proposal_rejected"} else "local"
     return replace(task, planner=planner), {
         "policy": "auto", "reason": reason, "planner": planner, "evidence": evidence,
     }
