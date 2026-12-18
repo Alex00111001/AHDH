@@ -10,7 +10,7 @@ RESULT_LABELS = {
     "queued": "en cola", "running": "en curso", "cancel_requested": "cancelando",
     "review": "en revisión", "checked": "verificación aprobada", "applied": "aplicada", "verification_failed": "falló pruebas",
     "planner_blocked": "plan bloqueado", "failed": "fallida", "cancelled": "cancelada",
-    "interrupted": "interrumpida", "stale": "Git cambió", "unknown": "sin estado",
+    "interrupted": "interrumpida", "stale": "Git cambió", "timed_out": "plazo agotado", "unknown": "sin estado",
 }
 
 

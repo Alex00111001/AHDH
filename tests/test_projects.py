@@ -310,6 +310,14 @@ class ProjectsTests(unittest.TestCase):
         self.assertEqual(denied["routing"]["reason"], "cloud_not_authorized")
         self.assertEqual(denied["task"]["planner"], "local")
 
+    def test_profile_time_budget_allows_only_a_reduction_for_each_task(self):
+        self.registry.save({**self.profile, "max_seconds": 30}, self.root)
+        self.assertEqual(self.task().max_seconds, 30)
+        self.assertEqual(self.task(max_seconds=5).max_seconds, 5)
+        for limit in (0, 31, None, True):
+            with self.subTest(limit=limit), self.assertRaises(ValueError):
+                self.task(max_seconds=limit)
+
     def test_auto_distinguishes_exhausted_model_proposals_from_environment_failures(self):
         from ahdh.lifecycle import prepare
 

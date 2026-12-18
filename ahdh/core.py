@@ -60,6 +60,7 @@ class Task:
     verification_isolation: str = "trusted"
     verification_python_zip: dict[str, str] | None = None
     verification_only: bool = False
+    max_seconds: int | None = None
 
     @classmethod
     def load(cls, manifest):
@@ -115,6 +116,9 @@ class Task:
         attempts = data.get("max_attempts", DEFAULT_ATTEMPTS)
         if type(attempts) is not int or not 1 <= attempts <= MAX_ATTEMPTS:
             raise ValueError(f"max_attempts debe ser un entero entre 1 y {MAX_ATTEMPTS}.")
+        max_seconds = data.get("max_seconds")
+        if max_seconds is not None and (type(max_seconds) is not int or max_seconds < 1):
+            raise ValueError("max_seconds debe ser un entero positivo.")
         planner = data.get("planner", "local")
         if planner not in ("local", "codex-plus"):
             raise ValueError("planner debe ser local o codex-plus.")
@@ -136,7 +140,8 @@ class Task:
             raise ValueError("La edición cloud requiere allow_cloud_source=true, sin planificador externo ni búsqueda Ollama.")
         return cls(repo, objective, files, symbols, tuple(verify), model, endpoint,
                    planner, attempts, semantic_scope=semantic_scope, verify_additional=additional, editor=editor,
-                   read_only=read_only, verification_isolation=isolation, verification_python_zip=python_zip)
+                   read_only=read_only, verification_isolation=isolation, verification_python_zip=python_zip,
+                   max_seconds=max_seconds)
 
 
 def local_endpoint(value):

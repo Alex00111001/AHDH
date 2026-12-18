@@ -19,6 +19,12 @@ En la ventana de AHDH, abre **Estado** y pulsa **Comprobar entorno** para ver Gi
 
 Para iniciar una tarea desde la GUI, guarda un perfil en **Proyectos** y selecciónalo en **Nueva tarea**. Escribe el objetivo y, si quieres acotar el cambio, indica archivos editables o símbolos. **Intentos máximos** permite usar un límite inferior al del perfil. En un manifiesto con perfil, el mismo campo se llama `max_attempts`. Al dejarlo vacío se usa el límite del perfil. Puedes abrir **Vista previa** para consultar la revisión Git, el alcance editable y las referencias en **Contexto**. La pestaña **Dependencias** muestra qué importaciones aportaron contexto y qué perfiles de verificación se eligieron. Vuelve a **Nueva tarea** y pulsa **Añadir tarea a cola** y luego **Procesar cola**. Si cambian la tarea, la revisión o la configuración que viste, vuelve a generar la vista previa. También puedes abrir un manifiesto JSON existente desde la barra superior.
 
+## Limitar el tiempo activo de una tarea
+
+El campo opcional `max_seconds` del manifiesto o perfil fija un plazo en segundos enteros positivos. Una tarea basada en un perfil con plazo puede establecer un valor inferior o igual. En la ventana, **Plazo activo (s, opcional)** permite fijarlo al crear una tarea.
+
+El supervisor mide el plazo desde la salida de la cola y termina el proceso trabajador y sus descendientes cuando se agota. El historial registra `timed_out` (plazo agotado), permite recuperar la tarea y conserva el repositorio original. El plazo no incluye la espera en cola ni la revisión posterior. Ollama es un servicio externo al grupo de procesos del trabajador.
+
 ## Actualizar y volver a una versión anterior
 
 Detén el procesamiento y cierra las interfaces. Conserva la carpeta de la versión anterior y haz una copia de la carpeta de estado. Extrae la versión nueva en otra carpeta y arráncala con el mismo `--state-dir`. Comprueba `queue` y `projects`. Si necesitas volver atrás después de que una versión cambie el esquema de estado, conserva la carpeta de estado nueva y restaura la copia previa en otra ruta antes de iniciar la versión anterior. Comprueba las tareas que se hayan ejecutado desde la copia antes de volver a encolarlas.

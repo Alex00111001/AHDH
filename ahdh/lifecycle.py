@@ -25,7 +25,7 @@ from .repository import digest, git
 from .review import RUN_ID
 from .routing import choose_route
 
-TERMINAL = {"review", "checked", "verification_failed", "planner_blocked", "failed", "cancelled", "interrupted", "stale"}
+TERMINAL = {"review", "checked", "verification_failed", "planner_blocked", "failed", "cancelled", "interrupted", "stale", "timed_out"}
 
 
 class RunBusy(ValueError):
@@ -42,6 +42,8 @@ def snapshot(task):
         del data["verification_only"]
     if task.verification_python_zip is None:
         del data["verification_python_zip"]
+    if task.max_seconds is None:
+        del data["max_seconds"]
     return data
 
 
@@ -94,6 +96,8 @@ def resolve_preview(task, journal, revision):
     }
     if task.verification_python_zip is not None:
         preview["verification_python_zip"] = task.verification_python_zip
+    if task.max_seconds is not None:
+        preview["max_seconds"] = task.max_seconds
     preview["sha256"] = digest(json.dumps(
         {"task": snapshot(task), "preview": preview},
         sort_keys=True, ensure_ascii=False, separators=(",", ":"),
@@ -318,6 +322,8 @@ def run_job(journal, run, notify=lambda event: None, interrupt=None):
                 "error": "La revisión Git cambió mientras la tarea esperaba.",
                 "expected": queued["revision"], "actual": current_revision})
         journal.record(run, "dispatched")
+        max_seconds = queued["task"].get("max_seconds")
+        deadline = time.monotonic() + max_seconds if max_seconds is not None else None
         notify("dispatched")
         scratch = scratch_path(journal, run)
         scratch.mkdir(parents=True)
@@ -325,6 +331,7 @@ def run_job(journal, run, notify=lambda event: None, interrupt=None):
         product = Path(__file__).resolve().parents[1]
         command = [sys.executable, "-m", "ahdh.worker", str(journal.root), run]
         failure = {}
+        timed_out = False
         try:
             with ProcessTree() as tree, (scratch / "worker.log").open("wb") as log:
                 with subprocess.Popen(command, cwd=product, env=env, stdin=subprocess.PIPE, stdout=log,
@@ -344,6 +351,9 @@ def run_job(journal, run, notify=lambda event: None, interrupt=None):
                                 cursor = len(current)
                                 if any(e["event"] == "cancel_requested" for e in current):
                                     break
+                                if deadline is not None and time.monotonic() >= deadline:
+                                    timed_out = True
+                                    break
                                 time.sleep(0.1)
                             except KeyboardInterrupt:
                                 if interrupt:
@@ -359,6 +369,8 @@ def run_job(journal, run, notify=lambda event: None, interrupt=None):
                             journal.record(run, "process_resources", peak_commit_bytes=peak)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             failure = {"error": redact_credentials(str(error))}
+        if timed_out and not failure:
+            return finish_run(journal, run, "timed_out", {"max_seconds": max_seconds})
         result = next((e for e in reversed(journal.events(run)) if e["event"] == "worker_result"), None)
         if result is not None and not failure:
             details = {key: value for key, value in result.items() if key not in ("event", "status")}

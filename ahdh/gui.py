@@ -529,6 +529,7 @@ def new_task_tab(tabs, projects, show_preview, enqueue, show_status):
     project = tk.StringVar()
     symbols = tk.StringVar()
     attempts = tk.StringVar()
+    max_seconds = tk.StringVar()
     ttk.Label(frame, text="Proyecto").pack(anchor="w")
     selector = ttk.Combobox(frame, textvariable=project, state="readonly",
                             postcommand=lambda: selector.configure(values=[p["name"] for p in projects.list()]))
@@ -545,6 +546,8 @@ def new_task_tab(tabs, projects, show_preview, enqueue, show_status):
     budget.pack(fill="x", pady=(8, 0))
     ttk.Label(budget, text="Intentos máximos (opcional)").pack(side="left")
     ttk.Spinbox(budget, from_=1, to=MAX_ATTEMPTS, width=5, textvariable=attempts).pack(side="left", padx=8)
+    ttk.Label(budget, text="Plazo activo (s, opcional)").pack(side="left", padx=(8, 0))
+    ttk.Entry(budget, width=8, textvariable=max_seconds).pack(side="left", padx=8)
 
     pinned_fields = pinned_preview = None
 
@@ -560,6 +563,12 @@ def new_task_tab(tabs, projects, show_preview, enqueue, show_status):
                 data["max_attempts"] = int(value)
             except ValueError:
                 show_status("Indica un número entero de intentos.")
+                return None
+        if value := max_seconds.get().strip():
+            try:
+                data["max_seconds"] = int(value)
+            except ValueError:
+                show_status("Indica un plazo en segundos enteros.")
                 return None
         return data
 

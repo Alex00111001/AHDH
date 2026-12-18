@@ -1,4 +1,5 @@
 import hashlib
+import ctypes
 import io
 import json
 import os
@@ -21,6 +22,49 @@ from ahdh.scheduler import tasks
 
 
 class VerificationTests(unittest.TestCase):
+    def test_active_time_budget_stops_verifier_and_child_process(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            repo = root / "repo"
+            repo.mkdir()
+            git(repo, "init", "-q", "--template=")
+            (repo / "rate.py").write_text("RATE = 6\n", encoding="utf-8")
+            git(repo, "add", ".")
+            git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "Base")
+            marker = root / "pids.json"
+            code = ("import json, os, subprocess, sys, time; from pathlib import Path; "
+                    "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); "
+                    "Path(sys.argv[1]).write_text(json.dumps([os.getpid(), child.pid])); time.sleep(60)")
+            manifest = root / "task.json"
+            manifest.write_text(json.dumps({
+                "version": 1, "repo": "repo", "objective": "Verify rate", "files": ["rate.py"],
+                "verify": [sys.executable, "-c", code, str(marker)], "max_seconds": 5,
+            }), encoding="utf-8")
+            journal = Journal(root / "state")
+            cmd = [sys.executable, "-X", "utf8", "-m", "ahdh", "--state-dir", str(journal.root)]
+            result = subprocess.run([*cmd, "check", str(manifest)], capture_output=True,
+                                    encoding="utf-8", timeout=30)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            run = json.loads(result.stdout)
+            self.assertEqual(run["status"], "timed_out")
+            self.assertTrue(marker.exists(), "Verifier never started")
+            for pid in json.loads(marker.read_text()):
+                kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+                kernel.OpenProcess.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
+                kernel.OpenProcess.restype = ctypes.c_void_p
+                handle = kernel.OpenProcess(0x00100000, False, pid)
+                if handle:
+                    kernel.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+                    kernel.CloseHandle.argtypes = [ctypes.c_void_p]
+                    try:
+                        self.assertEqual(kernel.WaitForSingleObject(handle, 0), 0)
+                    finally:
+                        kernel.CloseHandle(handle)
+                else:
+                    self.assertEqual(ctypes.get_last_error(), 87)
+            self.assertEqual(read_metrics(journal, run["id"])["result"], "timed_out")
+            self.assertEqual(git(repo, "status", "--porcelain").stdout, b"")
+
     def test_cli_check_reports_revision_result_without_inference(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

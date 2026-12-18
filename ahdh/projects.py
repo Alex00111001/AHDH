@@ -11,8 +11,8 @@ from .core import Task, validation_command
 from .repository import git, validate_path
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,47}")
-PROFILE_FIELDS = {"name", "repo", "verify", "model", "endpoint", "planner", "max_attempts", "allow_cloud", "verification_profiles", "verification_paths", "editor", "allow_cloud_source", "verification_isolation", "verification_python_zip", "read_only"}
-TASK_FIELDS = {"version", "project", "objective", "files", "symbols", "semantic_scope", "verification_profile", "read_only", "max_attempts"}
+PROFILE_FIELDS = {"name", "repo", "verify", "model", "endpoint", "planner", "max_attempts", "max_seconds", "allow_cloud", "verification_profiles", "verification_paths", "editor", "allow_cloud_source", "verification_isolation", "verification_python_zip", "read_only"}
+TASK_FIELDS = {"version", "project", "objective", "files", "symbols", "semantic_scope", "verification_profile", "read_only", "max_attempts", "max_seconds"}
 
 
 class Projects:
@@ -81,6 +81,8 @@ class Projects:
                    "verification_isolation": task.verification_isolation}
         if task.read_only:
             profile["read_only"] = list(task.read_only)
+        if task.max_seconds is not None:
+            profile["max_seconds"] = task.max_seconds
         if task.verification_python_zip is not None:
             profile["verification_python_zip"] = task.verification_python_zip
         statement = "INSERT INTO projects (name, settings) VALUES (?, ?)"
@@ -108,6 +110,10 @@ class Projects:
                 limit = task["max_attempts"]
                 if type(limit) is not int or not 1 <= limit <= profile["max_attempts"]:
                     raise ValueError(f"Indica entre 1 y {profile['max_attempts']} intentos para esta tarea.")
+            if "max_seconds" in task and profile.get("max_seconds") is not None:
+                limit = task["max_seconds"]
+                if type(limit) is not int or not 1 <= limit <= profile["max_seconds"]:
+                    raise ValueError(f"Indica entre 1 y {profile['max_seconds']} segundos para esta tarea.")
             task = {**profile, **task}
             selected = task.get("verification_profile")
             if selected is not None:
