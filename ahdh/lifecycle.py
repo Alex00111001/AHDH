@@ -25,7 +25,7 @@ from .repository import digest, git
 from .review import RUN_ID
 from .routing import choose_route
 
-TERMINAL = {"review", "checked", "verification_failed", "planner_blocked", "failed", "cancelled", "interrupted", "stale", "timed_out"}
+TERMINAL = {"review", "checked", "verification_failed", "planner_blocked", "failed", "cancelled", "interrupted", "stale", "timed_out", "dependency_failed"}
 
 
 class RunBusy(ValueError):
@@ -44,6 +44,10 @@ def snapshot(task):
         del data["verification_python_zip"]
     if task.max_seconds is None:
         del data["max_seconds"]
+    if not task.requirements:
+        del data["requirements"]
+    if not task.depends_on:
+        del data["depends_on"]
     return data
 
 
@@ -98,6 +102,10 @@ def resolve_preview(task, journal, revision):
         preview["verification_python_zip"] = task.verification_python_zip
     if task.max_seconds is not None:
         preview["max_seconds"] = task.max_seconds
+    if task.requirements:
+        preview["requirements"] = task.requirements
+    if task.depends_on:
+        preview["depends_on"] = list(task.depends_on)
     preview["sha256"] = digest(json.dumps(
         {"task": snapshot(task), "preview": preview},
         sort_keys=True, ensure_ascii=False, separators=(",", ":"),
@@ -113,12 +121,14 @@ def validate_objective_for_submission(task):
 
 def preview_task(task, journal):
     validate_objective_for_submission(task)
+    validate_dependencies(task, journal)
     _, preview = resolve_preview(task, journal, revision_at(task.repo))
     return preview
 
 
 def prepare(task, journal, previous=None, *, expected_revision=None, expected_preview=None):
     validate_objective_for_submission(task)
+    validate_dependencies(task, journal)
     revision = revision_at(task.repo)
     if expected_revision is not None and revision != expected_revision:
         raise ValueError(f"La revisión Git no coincide con la vista previa; HEAD está en {revision}.")
@@ -149,6 +159,23 @@ def prepare(task, journal, previous=None, *, expected_revision=None, expected_pr
 
 def last_status(events):
     return next((e["event"] for e in reversed(events) if e["event"] in TERMINAL), None)
+
+
+def validate_dependencies(task, journal):
+    for run in task.depends_on:
+        if not any(event["event"] == "queued" for event in journal.events(run)):
+            raise ValueError(f"No existe la dependencia {run} en la cola de AHDH.")
+
+
+def dependency_status(journal, dependencies):
+    waiting, failed = [], []
+    for run in dependencies:
+        status = last_status(journal.events(run))
+        if status is None:
+            waiting.append(run)
+        elif status not in {"review", "checked"}:
+            failed.append(run)
+    return waiting, failed
 
 
 def queued_event(events):
@@ -313,6 +340,11 @@ def run_job(journal, run, notify=lambda event: None, interrupt=None):
         if any(e["event"] == "cancel_requested" for e in events):
             return finish_run(journal, run, "interrupted", {})
         queued = queued_event(events)
+        waiting, failed = dependency_status(journal, queued["task"].get("depends_on", ()))
+        if failed:
+            return finish_run(journal, run, "dependency_failed", {"dependencies": failed})
+        if waiting:
+            return "queued"
         try:
             current_revision = revision_at(Path(queued["task"]["repo"]))
         except (OSError, subprocess.SubprocessError) as error:

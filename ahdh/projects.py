@@ -11,8 +11,8 @@ from .core import Task, validation_command
 from .repository import git, validate_path
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,47}")
-PROFILE_FIELDS = {"name", "repo", "verify", "model", "endpoint", "planner", "max_attempts", "max_seconds", "allow_cloud", "verification_profiles", "verification_paths", "editor", "allow_cloud_source", "verification_isolation", "verification_python_zip", "read_only"}
-TASK_FIELDS = {"version", "project", "objective", "files", "symbols", "semantic_scope", "verification_profile", "read_only", "max_attempts", "max_seconds"}
+PROFILE_FIELDS = {"name", "repo", "verify", "model", "endpoint", "planner", "max_attempts", "max_seconds", "allow_cloud", "verification_profiles", "verification_paths", "editor", "allow_cloud_source", "verification_isolation", "verification_python_zip", "read_only", "requirements"}
+TASK_FIELDS = {"version", "project", "objective", "files", "symbols", "semantic_scope", "verification_profile", "read_only", "max_attempts", "max_seconds", "requirements", "depends_on"}
 
 
 class Projects:
@@ -79,8 +79,10 @@ class Projects:
                    "allow_cloud": allow_cloud, "verification_profiles": suites, "verification_paths": paths,
                    "editor": task.editor, "allow_cloud_source": data.get("allow_cloud_source") is True,
                    "verification_isolation": task.verification_isolation}
-        if task.read_only:
-            profile["read_only"] = list(task.read_only)
+        if data.get("read_only"):
+            profile["read_only"] = data["read_only"]
+        if task.requirements:
+            profile["requirements"] = task.requirements
         if task.max_seconds is not None:
             profile["max_seconds"] = task.max_seconds
         if task.verification_python_zip is not None:

@@ -392,7 +392,8 @@ def launch(journal):
                 if kind == "run_result" and value:
                     render(value)
                 elif kind == "run_result":
-                    status.set("La cola está vacía.")
+                    status.set("No hay tareas listas para ejecutar." if any(
+                        job["status"] == "queued" for job in tasks(journal)) else "La cola está vacía.")
                     set_busy(False)
                 else:
                     status.set(value)
@@ -528,6 +529,7 @@ def new_task_tab(tabs, projects, show_preview, enqueue, show_status):
     tabs.add(frame, text="Nueva tarea")
     project = tk.StringVar()
     symbols = tk.StringVar()
+    depends_on = tk.StringVar()
     attempts = tk.StringVar()
     max_seconds = tk.StringVar()
     ttk.Label(frame, text="Proyecto").pack(anchor="w")
@@ -542,6 +544,8 @@ def new_task_tab(tabs, projects, show_preview, enqueue, show_status):
     files.pack(fill="x")
     ttk.Label(frame, text="Símbolos (separados por espacios)").pack(anchor="w", pady=(8, 0))
     ttk.Entry(frame, textvariable=symbols).pack(fill="x")
+    ttk.Label(frame, text="Dependencias de tareas (IDs separados por espacios)").pack(anchor="w", pady=(8, 0))
+    ttk.Entry(frame, textvariable=depends_on).pack(fill="x")
     budget = ttk.Frame(frame)
     budget.pack(fill="x", pady=(8, 0))
     ttk.Label(budget, text="Intentos máximos (opcional)").pack(side="left")
@@ -557,6 +561,7 @@ def new_task_tab(tabs, projects, show_preview, enqueue, show_status):
             "objective": objective.get("1.0", "end-1c").strip(),
             "files": [line.strip() for line in files.get("1.0", "end-1c").splitlines() if line.strip()],
             "symbols": symbols.get().split(),
+            "depends_on": depends_on.get().split(),
         }
         if value := attempts.get().strip():
             try:

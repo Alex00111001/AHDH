@@ -10,7 +10,8 @@ RESULT_LABELS = {
     "queued": "en cola", "running": "en curso", "cancel_requested": "cancelando",
     "review": "en revisión", "checked": "verificación aprobada", "applied": "aplicada", "verification_failed": "falló pruebas",
     "planner_blocked": "plan bloqueado", "failed": "fallida", "cancelled": "cancelada",
-    "interrupted": "interrumpida", "stale": "Git cambió", "timed_out": "plazo agotado", "unknown": "sin estado",
+    "interrupted": "interrumpida", "stale": "Git cambió", "timed_out": "plazo agotado",
+    "dependency_failed": "falló una dependencia", "unknown": "sin estado",
 }
 
 
@@ -129,19 +130,25 @@ def read_metrics(journal, run):
     planning_calls = 0 if planning_blocked else len(events["planning"])
     planner_timings = [] if planning_blocked else records("planner_timing")
     editor_timings = records("editor_timing")
-    codex = model_usage(planning_calls + cloud_calls,
-                        [e.get("usage") or {} for e in plans if not e.get("reused")]
-                        + [e.get("usage") or {} for e in cloud_proposals],
-                        planner_timings + [e for e in editor_timings if e.get("provider") == "codex-plus"
-                                           and e.get("attempt") not in blocked_edits],
-                        ("input_tokens", "output_tokens", "cached_input_tokens"))
+    cloud_fields = ("input_tokens", "output_tokens", "cached_input_tokens")
+    cloud_usage = ([e.get("usage") or {} for e in plans if not e.get("reused")]
+                   + [e.get("usage") or {} for e in cloud_proposals])
+    cloud_timings = planner_timings + [e for e in editor_timings if e.get("provider") == "codex-plus"
+                                      and e.get("attempt") not in blocked_edits]
+    codex = model_usage(planning_calls + cloud_calls, cloud_usage, cloud_timings, cloud_fields)
     codex["reused_plan"] = any(e.get("reused") is True for e in plans)
     review_events = records("ai_review")
-    reviewer = model_usage(len(review_events),
-                           [(e.get("codex") or {}).get("usage") or {} for e in review_events],
-                           [e for e in review_events if type(e.get("elapsed_ns")) is int],
-                           ("input_tokens", "output_tokens", "cached_input_tokens"))
+    review_usage = [(e.get("codex") or {}).get("usage") or {} for e in review_events]
+    review_timings = [e for e in review_events if type(e.get("elapsed_ns")) is int]
+    reviewer = model_usage(len(review_events), review_usage, review_timings, cloud_fields)
     reviewer["models"] = list(dict.fromkeys(e["model"] for e in review_events if e.get("model")))
+    reviewer["quota_snapshots"] = [
+        {"stage": "review", "used_percent": status["used_percent"],
+         "paid_credits": status.get("paid_credits")}
+        for e in review_events if isinstance((status := e.get("codex") or {}).get("used_percent"), dict)
+    ]
+    cloud_total = model_usage(codex["calls"] + reviewer["calls"], cloud_usage + review_usage,
+                              cloud_timings + review_timings, cloud_fields)
     codex["quota_snapshots"] = [
         {"stage": "planning" if event["event"] == "plan" else "editing",
          "used_percent": event["used_percent"], "paid_credits": event.get("paid_credits")}
@@ -180,6 +187,11 @@ def read_metrics(journal, run):
     test_elapsed = seconds(sum(test_times)) if test_times and all(type(ns) is int for ns in test_times) else None
 
     context, _ = first("context")
+    requirement_sources = context.get("requirements", task.get("requirements", {}))
+    requirements = {
+        identifier: {"path": path, "sha256": context.get("files", {}).get(path, {}).get("sha256")}
+        for identifier, path in requirement_sources.items()
+    }
     resources, _ = first("process_resources")
     resident_samples = records("model_residency")
     cloud_only = task.get("editor") == "codex-plus" or bool(cloud_attempts)
@@ -199,6 +211,7 @@ def read_metrics(journal, run):
         },
         "codex": codex,
         "ai_review": reviewer,
+        "cloud_total": cloud_total,
         "mimo": combined_usage(editor, search),
         "mimo_editor": editor,
         "mimo_search": search,
@@ -207,6 +220,7 @@ def read_metrics(journal, run):
             "editor_prepared_bytes": observed_total(edit_requests, "context_bytes", len(edit_requests)),
             "editor_repeated_bytes": observed_total(edit_requests, "repeated_context_bytes", len(edit_requests)),
         },
+        "requirements": requirements,
         "resources": {
             "worker_peak_commit_bytes": resources.get("peak_commit_bytes"),
             "model_resident_vram_bytes": max((row["vram_bytes"] for row in resident_samples), default=None),
@@ -255,7 +269,7 @@ def format_metrics(items):
         for r in items
     ]
     models = [
-        (r["id"][:12], usage(r["codex"]), usage(r["mimo"]), usage(r["mimo_search"]), str(r["retries"]),
+        (r["id"][:12], usage(r["codex"]), usage(r["cloud_total"]), usage(r["mimo"]), usage(r["mimo_search"]), str(r["retries"]),
          mib(r["resources"]["worker_peak_commit_bytes"]),
          mib(r["resources"]["model_resident_vram_bytes"]),
          {True: "Sí", False: "No"}.get(r["verification"]["first_attempt_passed"], "—"),
@@ -271,20 +285,27 @@ def format_metrics(items):
          duration(review["seconds"]), usage(review))
         for r in items if (review := r["ai_review"])["calls"]
     ]
+    requirements = [
+        (r["id"][:12], identifier, source["path"], source["sha256"] or "—",
+         RESULT_LABELS.get(r["result"], r["result"]))
+        for r in items for identifier, source in r["requirements"].items()
+    ]
     quotas = [
-        (r["id"][:12], {"planning": "Planificación", "editing": "Edición"}.get(snapshot["stage"], snapshot["stage"]),
+        (r["id"][:12], {"planning": "Planificación", "editing": "Edición", "review": "Revisión"}.get(snapshot["stage"], snapshot["stage"]),
          ", ".join(f"{label} {percent:g} %" for label, percent in snapshot["used_percent"].items()),
          {True: "Sí", False: "No"}.get(snapshot["paid_credits"], "—"))
-        for r in items for snapshot in r["codex"]["quota_snapshots"]
+        for r in items for snapshot in r["codex"]["quota_snapshots"] + r["ai_review"]["quota_snapshots"]
     ]
     return ("Tiempos en segundos\n" + table(
         ("Ejecución", "Modo", "Cola", "Total activo", "Codex", "MiMo total", "Búsqueda", "Pruebas", "Espera revisión", "Hasta aplicar"), timing)
         + "\n\nTokens de entrada/salida\n" + table(
-        ("Ejecución", "Codex (E/S)", "MiMo total (E/S)", "Búsqueda (E/S)", "Reintentos", "Memoria comprometida (MiB)", "VRAM modelo (MiB)", "Pasó al primer intento", "Resultado"), models)
+        ("Ejecución", "Codex edición/plan (E/S)", "Cloud total (E/S)", "MiMo total (E/S)", "Búsqueda (E/S)", "Reintentos", "Memoria comprometida (MiB)", "VRAM modelo (MiB)", "Pasó al primer intento", "Resultado"), models)
         + "\n\nContexto en bytes\n" + table(
             ("Ejecución", "Seleccionado", "Preparado para edición", "Repetido"), contexts)
         + ("\n\nRevisión con IA\n" + table(
             ("Ejecución", "Modelo", "Llamadas", "Segundos", "Tokens (E/S)"), reviews) if reviews else "")
+        + ("\n\nRequisitos vinculados\n" + table(
+            ("Ejecución", "Requisito", "Documento", "SHA-256", "Estado de tarea"), requirements) if requirements else "")
         + ("\n\nCupo de la cuenta Codex al consultar\n" + table(
             ("Ejecución", "Etapa", "Cupo usado", "Créditos de pago"), quotas) if quotas else "")
         + "\n\n— sin dato registrado · * conteo parcial")

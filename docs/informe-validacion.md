@@ -115,7 +115,7 @@ Para el parche directo, comprobar que el clon está limpio, que su HEAD coincide
 | Informe final | Este informe conserva evidencias, resultados y límites. | Parcial. El informe de cierre depende de los criterios abiertos. |
 ## Criterios pendientes
 
-Quedan la comparación con un flujo convencional completo, la evaluación de Aider y la ampliación de la muestra de embeddings, la validación estructural en más repositorios y lenguajes y la revisión integral de seguridad. Las pruebas publicadas miden escenarios concretos y las conclusiones de rendimiento se limitan a esas muestras.
+La comparación piloto con Aider y una segunda muestra bilingüe de embeddings se completaron. Quedan extender la comparación convencional hasta revisión por IA y aplicación verificada, ampliar la validación estructural y cerrar la revisión de seguridad. Las pruebas publicadas miden escenarios concretos y las conclusiones de rendimiento se limitan a esas muestras.
 
 ## Evidencia de seguridad y aislamiento
 

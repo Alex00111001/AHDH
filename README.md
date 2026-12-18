@@ -99,6 +99,8 @@ py -3.12 -m ahdh work
 
 `enqueue` guarda la tarea sin iniciar un proceso. `work` procesa las tareas pendientes en orden de llegada y termina al vaciarse la cola. `run` añade su manifiesto a la misma cola y espera el resultado de esa tarea. Conserva el mismo `--state-dir` para compartir la cola y el historial entre la CLI y la GUI.
 
+El manifiesto admite `"depends_on": ["ID_DE_TAREA"]` y el formulario ofrece **Dependencias de tareas**. Los identificadores deben corresponder a tareas anteriores en el mismo diario. La tarea espera hasta que cada requisito tenga una verificación satisfactoria (`review` o `checked`). Un requisito fallido termina la tarea dependiente con `dependency_failed`. `run` y `check` pueden devolver `queued` con salida 1 si aún esperan requisitos; `work` procesa las tareas disponibles. La revisión de Git queda fijada al encolar. Si una tarea necesita el código de un parche anterior, aprueba y confirma ese parche antes de encolar la nueva tarea.
+
 En la GUI, **Añadir a cola** guarda el manifiesto. En la pestaña **Cola**, **Procesar cola** inicia el procesamiento, **Cancelar seleccionada** cancela la tarea elegida y el doble clic abre su revisión. **Ejecutar** añade el manifiesto y espera su resultado respetando el orden de la cola.
 
 Un bloqueo compartido por los procesos de AHDH de la misma sesión de Windows permite ejecutar una tarea cada vez, incluso si hay dos trabajadores abiertos. Cada tarea guarda el HEAD del envío y edita una copia Git independiente. Si HEAD cambia antes de que le toque el turno, la tarea queda obsoleta. Las propuestas aprobadas se siguen aplicando por separado, con comprobación del commit y de los cambios locales afectados.
@@ -212,6 +214,19 @@ Para reproducir el recorrido de prueba desde Codex con un manifiesto de evaluaci
 Para activar el analizador opcional, define `AHDH_TYPESCRIPT` en la sesión que ejecuta AHDH con la ruta absoluta a un `typescript.js` instalado y de confianza. AHDH utiliza Node.js para analizar los blobs de Git. Puedes declarar símbolos de nivel superior en `symbols`. Los imports y las reexportaciones estáticas relativas pueden añadir contexto de solo lectura. Los aliases de `tsconfig`, CommonJS y los imports dinámicos siguen fuera del alcance del analizador.
 
 Para incorporar un contrato o una decisión técnica, cita su ruta relativa exacta en el objetivo, por ejemplo `docs/ADR-001.md`. AHDH incorpora documentos versionados `.md` y `.rst` con rutas sin espacios dentro del presupuesto de contexto. La vista previa muestra la referencia como `objective_document` de solo lectura. Para rutas con espacios, usa el campo `read_only` del manifiesto o perfil.
+
+Para registrar trazabilidad explícita de requisitos, declara un mapa de identificador a documento versionado en el manifiesto o perfil:
+
+```json
+{
+  "requirements": {
+    "REQ-001": "docs/requirements.md",
+    "REQ-002": "docs/requirements.md"
+  }
+}
+```
+
+El objetivo puede mencionar los identificadores. AHDH añade las rutas obligatorias como referencias de solo lectura y guarda el mapa en la vista previa y el diario. Varios identificadores del mismo archivo comparten una sola copia de contexto. La huella del documento figura entre los archivos seleccionados y el resultado de las pruebas se conserva en la misma ejecución.
 
 Añade `read_only` al manifiesto para incluir hasta ocho archivos de referencia de la revisión fijada. Por ejemplo, `"read_only": ["fulfilment/pricing.py"]` aporta el módulo a una tarea de generación de pruebas. Las referencias consumen el mismo presupuesto de contexto y quedan fuera del alcance editable. También puedes guardar `read_only` en el perfil del proyecto para reutilizar requisitos, contratos o decisiones versionados. La lista se hereda si el manifiesto omite el campo. Una lista explícita lo sustituye para esa tarea. Usa `[]` si la tarea necesita editar una de las referencias del perfil o prescindir de ellas.
 

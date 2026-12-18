@@ -22,6 +22,38 @@ from ahdh.scheduler import tasks
 
 
 class VerificationTests(unittest.TestCase):
+    def test_dependency_gate_waits_then_dispatches_in_order_and_rejects_failed_parent(self):
+        from dataclasses import replace
+        from ahdh.lifecycle import prepare
+        from ahdh.scheduler import process_queue
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            repo = root / "repo"
+            repo.mkdir()
+            git(repo, "init", "-q")
+            (repo / "rate.py").write_text("RATE = 6\n")
+            git(repo, "add", ".")
+            git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "Base")
+            journal = Journal(root / "state")
+            task = replace(Task.from_data({
+                "version": 1, "repo": "repo", "objective": "Verify rate", "files": ["rate.py"],
+                "verify": [sys.executable, "-c", "raise SystemExit(0)"],
+            }, root), verification_only=True)
+            parent = prepare(task, journal)
+            child = prepare(replace(task, depends_on=(parent,)), journal)
+            self.assertEqual(process_queue(journal, until=child), [])
+            self.assertEqual(tasks(journal)[1]["waiting_for"], [parent])
+            self.assertEqual([row["id"] for row in process_queue(journal)], [parent, child])
+            stamp = lambda run, event: next(t for e, t in journal.timed_events(run) if e["event"] == event)
+            self.assertLessEqual(stamp(parent, "checked"), stamp(child, "dispatched"))
+            failed = prepare(replace(task, verify=(sys.executable, "-c", "raise SystemExit(1)")), journal)
+            blocked = prepare(replace(task, depends_on=(failed,)), journal)
+            results = process_queue(journal)
+            self.assertEqual([row["status"] for row in results], ["verification_failed", "dependency_failed"])
+            self.assertNotIn("dispatched", [event["event"] for event in journal.events(blocked)])
+            self.assertEqual(git(repo, "status", "--porcelain").stdout, b"")
+
     def test_active_time_budget_stops_verifier_and_child_process(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

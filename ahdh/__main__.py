@@ -159,7 +159,10 @@ def main():
             print(json.dumps({"id": run_id, "status": "queued"}))
             return 0
         process_queue(journal, until=run_id)
-        status = last_status(journal.events(run_id)) or wait_cancel(journal, run_id)
+        status = last_status(journal.events(run_id))
+        if status is None:
+            state = next((job["status"] for job in tasks(journal) if job["id"] == run_id), None)
+            status = "queued" if state == "queued" else wait_cancel(journal, run_id)
     except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
         print(error, file=sys.stderr)
         return 2

@@ -8,6 +8,49 @@ from ahdh.metrics import format_metrics, read_metrics
 
 
 class MetricsTests(unittest.TestCase):
+    def test_requirements_metrics_show_sources_even_before_the_worker_starts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = Journal(Path(directory))
+            requirements = {"REQ-001": "contract.md", "REQ-002": "contract.md"}
+            journal.record("trace", "queued", task={"requirements": requirements})
+            initial = read_metrics(journal, "trace")
+            self.assertIsNone(initial["requirements"]["REQ-001"]["sha256"])
+            journal.record("trace", "started")
+            journal.record("trace", "context", requirements=requirements,
+                           files={"contract.md": {"sha256": "a" * 64}})
+            journal.record("trace", "review")
+            report = read_metrics(journal, "trace")
+            self.assertEqual(report["requirements"]["REQ-001"]["sha256"], "a" * 64)
+            self.assertEqual(report["requirements"]["REQ-002"], report["requirements"]["REQ-001"])
+            rendered = format_metrics([report])
+            self.assertIn("REQ-001", rendered)
+            self.assertIn("REQ-002", rendered)
+            self.assertIn("a" * 64, rendered)
+
+    def test_cloud_total_includes_review_and_preserves_partial_counts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = Journal(Path(directory))
+            journal.record("hybrid", "started", planner="codex-plus")
+            journal.record("hybrid", "planning", provider="codex-plus")
+            journal.record("hybrid", "plan", usage={"input_tokens": 100, "output_tokens": 20})
+            journal.record("hybrid", "planner_timing", elapsed_ns=1_000_000_000)
+            journal.record("hybrid", "review")
+            journal.record("hybrid", "ai_review", model="astra", elapsed_ns=2_000_000_000,
+                           codex={"usage": {"input_tokens": 50, "output_tokens": 7},
+                                  "used_percent": {"primary": 23}, "paid_credits": False})
+            metrics = read_metrics(journal, "hybrid")
+            self.assertEqual(metrics["codex"]["input_tokens"], 100)
+            self.assertEqual(metrics["cloud_total"]["input_tokens"], 150)
+            self.assertEqual(metrics["cloud_total"]["output_tokens"], 27)
+            self.assertEqual(metrics["cloud_total"]["seconds"], 3)
+            self.assertEqual(metrics["cloud_total"]["calls"], 2)
+            output = format_metrics([metrics])
+            self.assertIn("150/27", output)
+            self.assertIn("primary 23 %", output)
+            journal.record("hybrid", "ai_review", model="astra", elapsed_ns=1_000_000_000, codex={})
+            report = read_metrics(journal, "hybrid")
+            self.assertIn("150/27*", format_metrics([report]))
+
     def test_codex_preflight_block_is_not_an_inference_call(self):
         with tempfile.TemporaryDirectory() as directory:
             journal = Journal(Path(directory))

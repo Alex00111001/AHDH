@@ -1,7 +1,7 @@
 """Shared local execution, review and persistence for CLI and desktop."""
 
 from contextlib import closing, nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
@@ -61,6 +61,8 @@ class Task:
     verification_python_zip: dict[str, str] | None = None
     verification_only: bool = False
     max_seconds: int | None = None
+    requirements: dict[str, str] = field(default_factory=dict)
+    depends_on: tuple[str, ...] = ()
 
     @classmethod
     def load(cls, manifest):
@@ -85,7 +87,18 @@ class Task:
         if (not isinstance(references, list) or len(references) > 8
                 or not all(isinstance(name, str) for name in references)):
             raise ValueError("read_only admite hasta ocho rutas.")
-        read_only = tuple(validate_path(name) for name in references)
+        requirements = data.get("requirements", {})
+        if (not isinstance(requirements, dict) or len(requirements) > 32
+                or any(not isinstance(identifier, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", identifier)
+                       or not isinstance(path, str) for identifier, path in requirements.items())):
+            raise ValueError("requirements debe asociar identificadores a rutas relativas.")
+        requirements = {identifier: validate_path(path) for identifier, path in requirements.items()}
+        explicit_references = tuple(validate_path(name) for name in references)
+        if len({name.casefold() for name in explicit_references}) != len(explicit_references):
+            raise ValueError("Las referencias deben tener rutas distintas.")
+        read_only = tuple(dict.fromkeys((*explicit_references, *requirements.values())))
+        if len(read_only) > 8:
+            raise ValueError("Las referencias y requisitos admiten hasta ocho rutas distintas.")
         if len({name.casefold() for name in (*files, *read_only)}) != len(files) + len(read_only):
             raise ValueError("Los archivos editables y las referencias deben tener rutas distintas.")
         names = data.get("symbols", [])
@@ -119,6 +132,11 @@ class Task:
         max_seconds = data.get("max_seconds")
         if max_seconds is not None and (type(max_seconds) is not int or max_seconds < 1):
             raise ValueError("max_seconds debe ser un entero positivo.")
+        dependencies = data.get("depends_on", [])
+        if (not isinstance(dependencies, list) or not all(isinstance(run, str) and re.fullmatch(r"[a-f0-9]{32}", run)
+                                                          for run in dependencies)
+                or len(set(dependencies)) != len(dependencies)):
+            raise ValueError("depends_on debe contener identificadores de ejecuciones distintos.")
         planner = data.get("planner", "local")
         if planner not in ("local", "codex-plus"):
             raise ValueError("planner debe ser local o codex-plus.")
@@ -141,7 +159,7 @@ class Task:
         return cls(repo, objective, files, symbols, tuple(verify), model, endpoint,
                    planner, attempts, semantic_scope=semantic_scope, verify_additional=additional, editor=editor,
                    read_only=read_only, verification_isolation=isolation, verification_python_zip=python_zip,
-                   max_seconds=max_seconds)
+                   max_seconds=max_seconds, requirements=requirements, depends_on=tuple(dependencies))
 
 
 def local_endpoint(value):
@@ -419,6 +437,7 @@ def execute(task, journal, notify=lambda event: None, *, run=None, revision=None
                 event("semantic_timing", elapsed_ns=time.perf_counter_ns() - clock)
         event("context", files=context.metadata, editable=list(context.editable),
               omitted=context.omitted, bytes=sum(item["bytes"] for item in context.metadata.values()),
+              requirements=task.requirements,
               index=context.index_stats)
         scope = nullcontext(scratch) if scratch else tempfile.TemporaryDirectory(prefix="ahdh-run-", dir=journal.root)
         with scope as scratch:

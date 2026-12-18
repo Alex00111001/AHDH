@@ -3,10 +3,11 @@
 from contextlib import closing, contextmanager
 import ctypes as c
 from ctypes import wintypes as w
+import hashlib
 import json
 import sqlite3
 
-from .lifecycle import TERMINAL, RunBusy, finish_run, ownership, queued_event, request_cancel, run_job
+from .lifecycle import TERMINAL, RunBusy, dependency_status, finish_run, ownership, queued_event, request_cancel, run_job
 from .process_tree import api, close
 
 create_mutex = api("CreateMutexW", w.HANDLE, c.c_void_p, w.BOOL, w.LPCWSTR)
@@ -36,14 +37,19 @@ def tasks(journal):
             task = details["task"]
             jobs.append({"id": run, "status": "running" if status == "dispatched" else status,
                          "repo": task["repo"], "objective": task["objective"], "revision": details["revision"],
+                         "depends_on": task.get("depends_on", []),
                          "routing": details.get("routing"), "verification": details.get("verification"),
                          "recovered_from": details.get("recovered_from")})
+        statuses = {job["id"]: job["status"] for job in jobs}
+        for job in jobs:
+            if job["depends_on"]:
+                job["waiting_for"] = [run for run in job["depends_on"] if statuses.get(run) in PENDING]
         return jobs
 
 
 @contextmanager
-def execution_slot():
-    handle = create_mutex(None, False, MUTEX)
+def execution_slot(name=MUTEX):
+    handle = create_mutex(None, False, name)
     if not handle:
         raise c.WinError(c.get_last_error())
     try:
@@ -61,9 +67,16 @@ def execution_slot():
         close(handle)
 
 
+def repository_slot_name(repo):
+    identity = hashlib.sha256(repo.casefold().encode("utf-8")).hexdigest()
+    return rf"Local\AHDH.Repository.{identity}"
+
+
 def process_queue(journal, until=None, notify=lambda run, event: None, stop=lambda: False):
     target = queued_event(journal.events(until)) if until else None
     verification_only = bool(target and target["task"].get("verification_only"))
+    isolated_check = verification_only and target["task"].get("verification_isolation") == "appcontainer"
+    slot_name = repository_slot_name(target["task"]["repo"]) if isolated_check else MUTEX
     finished = []
     interrupted = False
 
@@ -80,7 +93,7 @@ def process_queue(journal, until=None, notify=lambda run, event: None, stop=lamb
         if not pending or (until and all(job["id"] != until for job in pending)):
             return finished
         try:
-            with execution_slot() as acquired:
+            with execution_slot(slot_name) as acquired:
                 if not acquired:
                     continue
                 if stop():
@@ -93,8 +106,7 @@ def process_queue(journal, until=None, notify=lambda run, event: None, stop=lamb
                     if verification_only and run != until:
                         continue
                     if state in ("running", "cancel_requested"):
-                        # The global slot guarantees no managed worker is currently using this journal.
-                        # Retain the per-run ownership check for an older or independently started worker.
+                        # Isolated checks may execute independently. Never recover an owned run.
                         with ownership(journal, run) as acquired_run:
                             if acquired_run:
                                 status = finish_run(journal, run, "interrupted", {})
@@ -103,12 +115,18 @@ def process_queue(journal, until=None, notify=lambda run, event: None, stop=lamb
                                     return finished
                         continue
                     if state == "queued":
-                        try:
-                            status = run_job(journal, run, notify=lambda event: notify(run, event),
-                                             interrupt=lambda: interrupt(run))
-                        except RunBusy:
-                            # A concurrent cancellation may hold the lease for this queued row.
-                            break
+                        waiting, failed = dependency_status(journal, job["depends_on"])
+                        if waiting and not failed:
+                            continue
+                        with execution_slot(repository_slot_name(job["repo"])) as acquired_repo:
+                            if not acquired_repo:
+                                break
+                            try:
+                                status = run_job(journal, run, notify=lambda event: notify(run, event),
+                                                 interrupt=lambda: interrupt(run))
+                            except RunBusy:
+                                # A concurrent cancellation may hold the lease for this queued row.
+                                break
                         finished.append({"id": run, "status": status})
                         break
                 else:

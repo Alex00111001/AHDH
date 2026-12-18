@@ -69,6 +69,33 @@ class ProjectsTests(unittest.TestCase):
             with self.subTest(limit=limit), self.assertRaisesRegex(ValueError, "entre 1 y 2"):
                 self.task(max_attempts=limit)
 
+    def test_requirements_trace_to_deduplicated_committed_read_only_documents(self):
+        from ahdh.lifecycle import preview_task, prepare
+
+        repo = self.root / "repo"
+        (repo / "rate.py").write_text("RATE = 5\n", encoding="utf-8")
+        (repo / "contract.md").write_text("Preserve the rate contract.\n", encoding="utf-8")
+        git(repo, "add", ".")
+        git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "Rules")
+        journal = Journal(self.root / "state")
+        requirements = {"REQ-001": "contract.md", "REQ-002": "contract.md"}
+        self.registry.save({**self.profile, "requirements": requirements}, self.root)
+        task = self.task(files=["rate.py"])
+        self.assertEqual(task.requirements, requirements)
+        self.assertEqual(task.read_only, ("contract.md",))
+        preview = preview_task(task, journal)
+        self.assertEqual(preview["requirements"], requirements)
+        self.assertFalse(preview["context"]["contract.md"]["editable"])
+        self.assertIn("sha256", preview["context"]["contract.md"])
+        self.assertEqual(preview["context_order"].count("contract.md"), 1)
+        run = prepare(task, journal, expected_preview=preview["sha256"])
+        self.assertEqual(journal.events(run)[0]["task"]["requirements"], requirements)
+        changed_ids = self.task(files=["rate.py"], requirements={"REQ-003": "contract.md"})
+        with self.assertRaisesRegex(ValueError, "ya no coincide"):
+            prepare(changed_ids, journal, expected_preview=preview["sha256"])
+        with self.assertRaisesRegex(ValueError, "rutas distintas"):
+            self.task(files=["contract.md"])
+
     def test_preview_pins_context_order_before_inference(self):
         from ahdh.core import execute
         from ahdh.lifecycle import prepare, preview_task
